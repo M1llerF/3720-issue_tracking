@@ -19,7 +19,7 @@ int Comment::getId() const noexcept { return id_; }
 
 void Comment::setIdForPersistence(int new_id) {
   if (hasPersistentId()) throw std::logic_error("id already set");
-  if (new_id <= 0) throw std::invalid_argument("new_id must be > 0");  // LCOV_EXCL_LINE
+  if (new_id <= 0) throw std::invalid_argument("new_id must be > 0");
   id_ = new_id;
 }
 
