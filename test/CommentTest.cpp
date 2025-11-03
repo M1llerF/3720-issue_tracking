@@ -2,31 +2,34 @@
 #include "Comment.hpp"
 
 TEST(Comment, ConstructNewWithIdZero) {
-  Comment c{0, "u7", "first!", /*ts*/ 0};
+  Comment c{0, "u1", "hi"};
   EXPECT_EQ(c.getId(), 0);
-  EXPECT_STREQ(c.getAuthor().c_str(), "u7");
-  EXPECT_STREQ(c.getText().c_str(), "first!");
+  EXPECT_EQ(c.getAuthor(), "u1");
+  EXPECT_EQ(c.getText(), "hi");
   EXPECT_EQ(c.getTimeStamp(), 0);
+  // NEW: cover the fresh-object path of hasPersistentId()
+  EXPECT_FALSE(c.hasPersistentId());
 }
 
 TEST(Comment, RepoAssignsIdOnce) {
-  Comment c{0, "u1", "assign id"};
+  Comment c{0, "u1", "t"};
   EXPECT_FALSE(c.hasPersistentId());
-  c.setIdForPersistence(55);
+  c.setIdForPersistence(5);
   EXPECT_TRUE(c.hasPersistentId());
-  EXPECT_EQ(c.getId(), 55);
-  EXPECT_THROW(c.setIdForPersistence(66), std::logic_error);
+  EXPECT_EQ(c.getId(), 5);
+  // NEW: cover the “id already set” guard/throw
+  EXPECT_THROW(c.setIdForPersistence(6), std::logic_error);
 }
 
 TEST(Comment, TextValidation) {
   Comment c{0, "u1", "ok"};
-  EXPECT_NO_THROW(c.setText("updated"));
-  EXPECT_STREQ(c.getText().c_str(), "updated");
+  c.setText("updated");
+  EXPECT_EQ(c.getText(), "updated");
   EXPECT_THROW(c.setText(""), std::invalid_argument);
 }
 
 TEST(Comment, TimestampSet) {
-  Comment c{0, "u1", "t", /*ts*/ 0};
+  Comment c{0, "u1", "t", 0};
   c.setTimeStamp(123456789);
   EXPECT_EQ(c.getTimeStamp(), 123456789);
 }
