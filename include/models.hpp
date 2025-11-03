@@ -1,4 +1,4 @@
-//TODO(foum3720): Delete once real implementations 
+//TODO(foum3720): Delete once real implementations
 // added for IssueRepository creation
 #pragma once
 #include <string>
