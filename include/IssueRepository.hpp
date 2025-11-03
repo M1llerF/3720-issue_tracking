@@ -2,6 +2,7 @@
 #define ISSUE_REPOSITORY_H_INCLUDED
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -30,5 +31,7 @@ public:
 
   virtual ~IssueRepository() = default;
 };
+
+std::unique_ptr<IssueRepository> createIssueRepository();
 
 #endif  // ISSUE_REPOSITORY_H_INCLUDED

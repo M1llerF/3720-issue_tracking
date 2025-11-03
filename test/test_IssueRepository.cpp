@@ -5,7 +5,6 @@
 #include <string>
 #include <vector>
 
-#include "../src/IssueRepository.cpp"
 #include "IssueRepository.hpp"
 
 namespace {
@@ -17,7 +16,7 @@ bool titleContainsSave(const Issue& current) {
 }  // namespace
 
 std::unique_ptr<IssueRepository> makeRepository() {
-  return std::make_unique<InMemoryIssueRepository>();
+  return createIssueRepository();
 }
 
 struct RepoFixture : ::testing::Test {

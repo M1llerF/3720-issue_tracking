@@ -2,9 +2,10 @@
 
 #include <algorithm>
 #include <ctime>
-#include <mutex>
+#include <memory>
 #include <stdexcept>
 #include <unordered_map>
+
 namespace {
 template <typename T>
 const T& getOrThrowImpl(const std::unordered_map<int, T>& map, int id,
@@ -16,94 +17,86 @@ const T& getOrThrowImpl(const std::unordered_map<int, T>& map, int id,
   return it->second;
 }
 template <typename T>
-T saveImpl(const T& in, std::unordered_map<int, T>& byId, int& nextId,
+T saveImpl(const T& in, std::unordered_map<int, T>* byId, int* nextId,
            std::string errorMessage) {
   T stored = in;
   if (stored.id == 0) {
-    stored.id = ++nextId;                           // create
-  } else if (byId.find(stored.id) == byId.end()) {  // id already exists
+    stored.id = ++(*nextId);                           // create
+  } else if (byId->find(stored.id) == byId->end()) {  // id already exists
     throw std::invalid_argument(errorMessage);
   }
-  byId[stored.id] = stored;  // upsert
+  (*byId)[stored.id] = stored;  // upsert
   return stored;
 }
 }  // namespace
 class InMemoryIssueRepository : public IssueRepository {
-private:
-  mutable std::mutex mutex_;
-  std::unordered_map<int, Issue> issuesById_;
-  std::unordered_map<int, Comment> commentsById_;
-  std::unordered_map<int, User> userById_;
-  int nextIssueId_ = 0;
-  int nextCommentId_ = 0;
-  int nextUserId_ = 0;
+  private:
+    std::unordered_map<int, Issue> issuesById_;
+    std::unordered_map<int, Comment> commentsById_;
+    std::unordered_map<int, User> userById_;
+    int nextIssueId_ = 0;
+    int nextCommentId_ = 0;
+    int nextUserId_ = 0;
 
-public:
-  InMemoryIssueRepository() = default;
-  // === Issues ===
-  Issue getIssue(int id) const override {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return getOrThrowImpl(issuesById_, id,
-                          "Issue with given ID does not exist");
-  }
-  Issue saveIssue(const Issue& issue) override {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return saveImpl(issue, issuesById_, nextIssueId_,
-                    "Issue with given ID does not exist");
-  }
-  bool deleteIssue(int id) override {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return issuesById_.erase(id) > 0;
-  }
-  std::vector<Issue> listIssues() const override {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    std::vector<Issue> issues;
-
-    // Collect all issues
-    for (const auto& pair : issuesById_) {
-      issues.push_back(pair.second);
+  public:
+    InMemoryIssueRepository() = default;
+    // === Issues ===
+    Issue getIssue(int id) const override {
+      return getOrThrowImpl(issuesById_, id,
+                            "Issue with given ID does not exist");
     }
-    return issues;
-  }
-  std::vector<Issue> findIssues(
-    std::function<bool(const Issue&)> criteria) const override {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    std::vector<Issue> results;
-    for (const auto& pair : issuesById_) {
-      if (criteria(pair.second)) {
-        results.push_back(pair.second);
+    Issue saveIssue(const Issue& issue) override {
+      return saveImpl(issue, &issuesById_, &nextIssueId_,
+                      "Issue with given ID does not exist");
+    }
+    bool deleteIssue(int id) override {
+      return issuesById_.erase(id) > 0;
+    }
+    std::vector<Issue> listIssues() const override {
+      std::vector<Issue> issues;
+
+      // Collect all issues
+      for (const auto& pair : issuesById_) {
+        issues.push_back(pair.second);
       }
+      return issues;
     }
-    return results;
-  }
-  // === Comments ===
-  Comment getComment(int id) const override {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return getOrThrowImpl(commentsById_, id,
-                          "Comment with given ID does not exist");
-  }
-  Comment saveComment(const Comment& comment) override {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return saveImpl(comment, commentsById_, nextCommentId_,
-                    "Comment with given ID does not exist");
-  }
-  bool deleteComment(int commentId) override {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return commentsById_.erase(commentId) > 0;
-  }
-  // === Users ===
-  User getUser(int id) const override {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return getOrThrowImpl(userById_, id, "User with given ID does not exist");
-  }
-  User saveUser(const User& user) override {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return saveImpl(user, userById_, nextUserId_,
-                    "User with given ID does not exist");
-  }
+    std::vector<Issue> findIssues(
+      std::function<bool(const Issue&)> criteria) const override {
+      std::vector<Issue> results;
+      for (const auto& pair : issuesById_) {
+        if (criteria(pair.second)) {
+          results.push_back(pair.second);
+        }
+      }
+      return results;
+    }
+    // === Comments ===
+    Comment getComment(int id) const override {
+      return getOrThrowImpl(commentsById_, id,
+                            "Comment with given ID does not exist");
+    }
+    Comment saveComment(const Comment& comment) override {
+      return saveImpl(comment, &commentsById_, &nextCommentId_,
+                      "Comment with given ID does not exist");
+    }
+    bool deleteComment(int commentId) override {
+      return commentsById_.erase(commentId) > 0;
+    }
+    // === Users ===
+    User getUser(int id) const override {
+      return getOrThrowImpl(userById_, id, "User with given ID does not exist");
+    }
+    User saveUser(const User& user) override {
+      return saveImpl(user, &userById_, &nextUserId_,
+                      "User with given ID does not exist");
+    }
 
-  bool deleteUser(int userId) override {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return userById_.erase(userId) > 0;
-  }
+    bool deleteUser(int userId) override {
+      return userById_.erase(userId) > 0;
+    }
 };
+
+std::unique_ptr<IssueRepository> createIssueRepository() {
+  return std::make_unique<InMemoryIssueRepository>();
+}
