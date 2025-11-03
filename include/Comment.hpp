@@ -1,6 +1,7 @@
 #include "Comment.hpp"
 
 #include <utility>
+#include <string>
 
 Comment::Comment(int id,
                  std::string author_id,
