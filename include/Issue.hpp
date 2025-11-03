@@ -8,32 +8,17 @@
 #include <utility>
 #include <vector>
 
-/**
- * Issue (Model) — C++14 compatible (no std::optional).
- *
- * ID contract:
- *  - New Issue has id == 0 (unsaved).
- *  - Repository assigns a persistent id (>0) once on first save.
- *  - If id > 0, save overwrites that record.
- *
- * Sentinels (no std::optional in C++14):
- *  - description_comment_id_ == 0  => no description set.
- *  - assigned_to_.empty()          => not assigned.
- *
- * Timestamp is an int64 epoch ms to avoid <chrono> in header.
- */
 class Issue {
  public:
-  using TimePoint = std::int64_t;  // epoch ms (0 if unset)
+  using TimePoint = std::int64_t;
 
  private:
   int id_{0};
   std::string author_id_;
   std::string title_;
 
-  // Sentinels instead of std::optional
-  int description_comment_id_{0};   // 0 => none
-  std::string assigned_to_;         // empty => none
+  int description_comment_id_{0};
+  std::string assigned_to_;
 
   std::vector<int> comment_ids_;
   TimePoint created_at_{0};
@@ -71,14 +56,14 @@ class Issue {
   TimePoint getTimestamp() const noexcept { return created_at_; }
 
   // ---- mutators / rules ----
-  void setTitle(std::string new_title);          // non-empty
-  void setDescriptionCommentId(int comment_id);  // adds to comment_ids if missing
+  void setTitle(std::string new_title);
+  void setDescriptionCommentId(int comment_id);
 
   void assignTo(std::string user_id) { assigned_to_ = std::move(user_id); }
   void unassign() { assigned_to_.clear(); }
 
-  void addComment(int comment_id);               // >0, de-dup
-  bool removeComment(int comment_id);            // clears desc if needed
+  void addComment(int comment_id);
+  bool removeComment(int comment_id);
 };
 
 #endif  // ISSUE_HPP_
