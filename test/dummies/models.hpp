@@ -11,7 +11,7 @@ struct User {
 
 struct Comment {
     int id = 0;
-    int issueId = 0; // link to Issue (added)
+    int issueId = 0;  // link to Issue (added)
     int authorId = 0;
     std::string text;
     std::string timestamp;
@@ -22,6 +22,6 @@ struct Issue {
     int authorId = 0;
     std::string title;
     Comment description;
-    int assignedTo = 0; // user ID
+    int assignedTo = 0;  // user ID
     std::vector<Comment> comments;
 };
