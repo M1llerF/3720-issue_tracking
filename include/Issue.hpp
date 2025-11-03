@@ -8,9 +8,10 @@
 #include <algorithm>
 #include <stdexcept>
 
-class Issue {
- public:
-   using TimePoint = std::chrono::system_clock::time_point;
+class Issue
+{
+public:
+  using TimePoint = std::chrono::system_clock::time_point;
 
 private:
   int id_{0};
@@ -29,27 +30,26 @@ public:
         std::string title,
         TimePoint createdAT = std::chrono::system_clock::now());
 
-// id helpers
-bool hasdpersistentid() const noexcept{ return id_ > 0; }
-int getId() const noexcept { return id_; }
+  // id helpers
+  bool hasdpersistentid() const noexcept { return id_ > 0; }
+  int getId() const noexcept { return id_; }
 
-void setIdForPersistence(int newId);
+  void setIdForPersistence(int newId);
 
-const std::string& getAuthorId() const noexcept { return authorid_; }
-const std::string& gettitle() const noexcept { return title_; }
-const std::optional<int>& getdescriptioncommentid() const noexcept { return descriptioncommentid_; }
-const std::optional<std::string>& getAssignedTo() const noexcept { return assignedTo_ ; }
-const std::vector<int>& getcommentIds() const noexcept { return commentIds_; }
-TimePoint getTimestamp() const noexcept { return createdAT_; }
+  const std::string &getAuthorId() const noexcept { return authorid_; }
+  const std::string &gettitle() const noexcept { return title_; }
+  const std::optional<int> &getdescriptioncommentid() const noexcept { return descriptioncommentid_; }
+  const std::optional<std::string> &getAssignedTo() const noexcept { return assignedTo_; }
+  const std::vector<int> &getcommentIds() const noexcept { return commentIds_; }
+  TimePoint getTimestamp() const noexcept { return createdAT_; }
 
-void setTitle(std::string newTitle);
-void setDescriptionCommentId(int CommentId);
+  void setTitle(std::string newTitle);
+  void setDescriptionCommentId(int CommentId);
 
-void assignTo(std::string userId) {assignedTo_ = std::move(userId); }
-void unassign() { assignedTo_.reset(); }
+  void assignTo(std::string userId) { assignedTo_ = std::move(userId); }
+  void unassign() { assignedTo_.reset(); }
 
-void addComment(int commentId);
-bool removeComment(int commentId);
-
+  void addComment(int commentId);
+  bool removeComment(int commentId);
 };
 #endif // ISSUE_HPP_
