@@ -10,15 +10,15 @@
 
 class Issue {
  public:
-  using TimePoint = std::int64_t;
+  using TimePoint = std::int64_t; // epoch ms (0 if unknown)
 
  private:
-  int id_{0};
+  int id_{0};  // 0 -> not yet assigned/persisted
   std::string author_id_;
   std::string title_;
 
-  int description_comment_id_{0};
-  std::string assigned_to_;
+  int description_comment_id_{0}; // 0 -> no description
+  std::string assigned_to_; // empty -> unassigned
 
   std::vector<int> comment_ids_;
   TimePoint created_at_{0};
@@ -57,13 +57,13 @@ class Issue {
 
   // ---- mutators / rules ----
   void setTitle(std::string new_title);
-  void setDescriptionCommentId(int comment_id);
+  void setDescriptionCommentId(int comment_id); //add to list if missing
 
   void assignTo(std::string user_id) { assigned_to_ = std::move(user_id); }
   void unassign() { assigned_to_.clear(); }
 
-  void addComment(int comment_id);
-  bool removeComment(int comment_id);
+  void addComment(int comment_id); // >0, de-dupe
+  bool removeComment(int comment_id);// clears desk if nescessary
 };
 
 #endif  // ISSUE_HPP_
