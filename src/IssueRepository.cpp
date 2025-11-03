@@ -7,28 +7,30 @@
 #include <unordered_map>
 
 namespace {
-template <typename T>
-const T& getOrThrowImpl(const std::unordered_map<int, T>& map, int id,
-                        std::string errorMessage) {
-  auto it = map.find(id);
-  if (it == map.end()) {
-    throw std::invalid_argument(errorMessage);
+  template <typename T>
+  const T& getOrThrowImpl(const std::unordered_map<int, T>& map, int id,
+                          std::string errorMessage) {
+    auto it = map.find(id);
+    if (it == map.end()) {
+      throw std::invalid_argument(errorMessage);
+    }
+    return it->second;
   }
-  return it->second;
-}
-template <typename T>
-T saveImpl(const T& in, std::unordered_map<int, T>* byId, int* nextId,
-           std::string errorMessage) {
-  T stored = in;
-  if (stored.id == 0) {
-    stored.id = ++(*nextId);                           // create
-  } else if (byId->find(stored.id) == byId->end()) {  // id already exists
-    throw std::invalid_argument(errorMessage);
+
+  template <typename T>
+  T saveImpl(const T& in, std::unordered_map<int, T>* byId, int* nextId,
+            std::string errorMessage) {
+    T stored = in;
+    if (stored.id == 0) {
+      stored.id = ++(*nextId);                           // create
+    } else if (byId->find(stored.id) == byId->end()) {  // id already exists
+      throw std::invalid_argument(errorMessage);
+    }
+    (*byId)[stored.id] = stored;  // upsert
+    return stored;
   }
-  (*byId)[stored.id] = stored;  // upsert
-  return stored;
-}
 }  // namespace
+
 class InMemoryIssueRepository : public IssueRepository {
   private:
     std::unordered_map<int, Issue> issuesById_;
@@ -40,6 +42,7 @@ class InMemoryIssueRepository : public IssueRepository {
 
   public:
     InMemoryIssueRepository() = default;
+
     // === Issues ===
     Issue getIssue(int id) const override {
       return getOrThrowImpl(issuesById_, id,
@@ -71,6 +74,7 @@ class InMemoryIssueRepository : public IssueRepository {
       }
       return results;
     }
+
     // === Comments ===
     Comment getComment(int id) const override {
       return getOrThrowImpl(commentsById_, id,
@@ -83,6 +87,7 @@ class InMemoryIssueRepository : public IssueRepository {
     bool deleteComment(int commentId) override {
       return commentsById_.erase(commentId) > 0;
     }
+
     // === Users ===
     User getUser(int id) const override {
       return getOrThrowImpl(userById_, id, "User with given ID does not exist");
