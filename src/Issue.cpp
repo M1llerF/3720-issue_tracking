@@ -1,71 +1,71 @@
 #include "Issue.hpp"
 
 Issue::Issue(int id,
-             std::string authorId,
+             std::string author_id,
              std::string title,
-             TimePoint createdAt)
+             TimePoint created_at)
     : id_{id},
-      authorId_{std::move(authorId)},
+      author_id_{std::move(author_id)},
       title_{std::move(title)},
-      createdAt_{createdAt}
-{
-    if (id_ < 0)
-        throw std::invalid_argument("id cannot be negative");
-    if (authorId_.empty())
-        throw std::invalid_argument("authorId cannot be empty");
-    if (title_.empty())
-        throw std::invalid_argument("title cannot be empty");
+      created_at_{created_at} {
+  if (id_ < 0) {
+    throw std::invalid_argument("id must be >= 0");
+  }
+  if (author_id_.empty()) {
+    throw std::invalid_argument("authorId must not be empty");
+  }
+  if (title_.empty()) {
+    throw std::invalid_argument("title must not be empty");
+  }
 }
 
-void Issue::setIdForPresistence(int newId)
-{
-    if (hasPersistentId())
-        throw std::logic_error("issue id already set");
-    if (newId <= 0)
-        throw std::invalid_argument("newId must be positive");
-    id_ = newId;
+void Issue::setIdForPersistence(int new_id) {
+  if (hasPersistentId()) {
+    throw std::logic_error("id already set");
+  }
+  if (new_id <= 0) {
+    throw std::invalid_argument("new_id must be > 0");
+  }
+  id_ = new_id;
 }
 
-void Issue::setTitle(std::string t)
-{
-    if (t.empty())
-        throw std::invalid_argument("title cannot be empty");
-    title_ = std::move(t);
+void Issue::setTitle(std::string new_title) {
+  if (new_title.empty()) {
+    throw std::invalid_argument("title must not be empty");
+  }
+  title_ = std::move(new_title);
 }
 
-void issue::addComment(int commentId)
-{
-    if (commentId <= 0)
-        throw std::invalid_argument("comment id must be positive");
-    if (std::find(commentIds_.begin(), commentIds_.end(), commentId) == commentIds_.end())
-        ;
-    {
-        commentIds_.push_back(commentId);
-    }
+void Issue::addComment(int comment_id) {
+  if (comment_id <= 0) {
+    throw std::invalid_argument("comment_id must be > 0");
+  }
+  auto it = std::find(comment_ids_.begin(), comment_ids_.end(), comment_id);
+  if (it == comment_ids_.end()) {
+    comment_ids_.push_back(comment_id);
+  }
 }
 
-bool Issue::removeComment(int commentId)
-{
-    auto it = std::find(commentIds_.begin(), commentIds_.end(), commentId);
-    if (it == commentIds_.end())
-        return false;
-
-    if (descriptionCommentId_.has_value() && *descriptionCommentIds_ == commentId)
-    {
-        descriptionCommentId_.reset();
-    }
-    commentIds_.erase(it);
-    return true;
+bool Issue::removeComment(int comment_id) {
+  auto it = std::find(comment_ids_.begin(), comment_ids_.end(), comment_id);
+  if (it == comment_ids_.end()) {
+    return false;
+  }
+  if (description_comment_id_.has_value() &&
+      *description_comment_id_ == comment_id) {
+    description_comment_id_.reset();
+  }
+  comment_ids_.erase(it);
+  return true;
 }
 
-void Issue::setDescriptionCommentId(int commentId)
-{
-    if (commentId <= 0)
-        throw std::invalid_argument("commentId must be positive");
-    // ensure the comment is tracked by issue
-    if (std::find(commentIds_.begin(), commentIds_.end(), commentId) == commentIds_.end())
-    {
-        commentIds_.push_back(commentId);
-    }
-    descriptionCommentId_ = CommentId;
+void Issue::setDescriptionCommentId(int comment_id) {
+  if (comment_id <= 0) {
+    throw std::invalid_argument("comment_id must be > 0");
+  }
+  auto it = std::find(comment_ids_.begin(), comment_ids_.end(), comment_id);
+  if (it == comment_ids_.end()) {
+    comment_ids_.push_back(comment_id);
+  }
+  description_comment_id_ = comment_id;
 }

@@ -1,55 +1,74 @@
 #ifndef ISSUE_HPP_
 #define ISSUE_HPP_
 
-#include <string>
-#include <vector>
-#include <optional>
-#include <chrono>
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 #include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
-class Issue
-{
-public:
-  using TimePoint = std::chrono::system_clock::time_point;
+/**
+ * Issue (Model)
+ *
+ * ID contract:
+ *  - New Issue has id == 0 (unsaved).
+ *  - Repository assigns a persistent id (>0) exactly once on first save.
+ *  - If an Issue already has id > 0, saving overwrites that existing record.
+ *
+ * Timestamp:
+ *  - TimePoint is an int64 epoch milliseconds to avoid <chrono> in the header.
+ */
+class Issue {
+ public:
+  using TimePoint = std::int64_t;  // epoch ms (or 0 if unset)
 
-private:
+ private:
   int id_{0};
-  std::string authorid_;
+  std::string author_id_;
   std::string title_;
-  std::optional<int> descriptioncommentid_;
-  std::optional<std::string> assignedTo_;
-  std::vector<int> commentIds_;
-  TimePoint createdAT_{};
+  std::optional<int> description_comment_id_;
+  std::optional<std::string> assigned_to_;
+  std::vector<int> comment_ids_;
+  TimePoint created_at_{0};
 
-public:
+ public:
   Issue() = default;
 
   Issue(int id,
-        std::string authorId,
+        std::string author_id,
         std::string title,
-        TimePoint createdAT = std::chrono::system_clock::now());
+        TimePoint created_at = 0);
 
-  // id helpers
-  bool hasdpersistentid() const noexcept { return id_ > 0; }
+  // ---- id helpers ----
+  bool hasPersistentId() const noexcept { return id_ > 0; }
   int getId() const noexcept { return id_; }
+  void setIdForPersistence(int new_id);  // repo calls once (new_id > 0)
 
-  void setIdForPersistence(int newId);
+  // ---- accessors ----
+  const std::string& getAuthorId() const noexcept { return author_id_; }
+  const std::string& getTitle() const noexcept { return title_; }
+  const std::optional<int>& getDescriptionCommentId() const noexcept {
+    return description_comment_id_;
+  }
+  const std::optional<std::string>& getAssignedTo() const noexcept {
+    return assigned_to_;
+  }
+  const std::vector<int>& getCommentIds() const noexcept {
+    return comment_ids_;
+  }
+  TimePoint getTimestamp() const noexcept { return created_at_; }
 
-  const std::string &getAuthorId() const noexcept { return authorid_; }
-  const std::string &gettitle() const noexcept { return title_; }
-  const std::optional<int> &getdescriptioncommentid() const noexcept { return descriptioncommentid_; }
-  const std::optional<std::string> &getAssignedTo() const noexcept { return assignedTo_; }
-  const std::vector<int> &getcommentIds() const noexcept { return commentIds_; }
-  TimePoint getTimestamp() const noexcept { return createdAT_; }
+  // ---- mutators / rules ----
+  void setTitle(std::string new_title);          // non-empty
+  void setDescriptionCommentId(int comment_id);  // auto-add to comment_ids
 
-  void setTitle(std::string newTitle);
-  void setDescriptionCommentId(int CommentId);
+  void assignTo(std::string user_id) { assigned_to_ = std::move(user_id); }
+  void unassign() { assigned_to_.reset(); }
 
-  void assignTo(std::string userId) { assignedTo_ = std::move(userId); }
-  void unassign() { assignedTo_.reset(); }
-
-  void addComment(int commentId);
-  bool removeComment(int commentId);
+  void addComment(int comment_id);               // >0, de-dup
+  bool removeComment(int comment_id);            // clears description if needed
 };
-#endif // ISSUE_HPP_
+
+#endif  // ISSUE_HPP_
