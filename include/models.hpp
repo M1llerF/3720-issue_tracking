@@ -1,5 +1,4 @@
-// include/models.hpp
-// Temp for IssueRepository creation
+//TODO: Delete once real implementations added for IssueRepository creation
 // include/models.hpp
 #pragma once
 #include <string>
@@ -14,16 +13,16 @@ struct User {
 
 struct Comment {
   int id = 0;
-  int authorId = 0;          // user id
+  int authorId = 0;
   std::string text;
-  std::time_t timestamp = 0; // use std::time(nullptr) at creation
+  std::time_t timestamp = 0;
 };
 
 struct Issue {
   int id = 0;
-  int authorId = 0;                 // creator user id
+  int authorId = 0;
   std::string title;
-  Comment description;              // “Comment #1”
-  std::optional<int> assignedTo;    // user id or std::nullopt
-  std::vector<Comment> comments;    // additional comments (not description)
+  Comment description;
+  int assignedTo;
+  std::vector<Comment> comments;
 };
