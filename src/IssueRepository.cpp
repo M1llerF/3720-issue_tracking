@@ -41,14 +41,17 @@ class InMemoryIssueRepository : public IssueRepository {
   public:
     InMemoryIssueRepository() = default;
     // === Issues ===
+    // cppcheck-suppress unusedFunction
     Issue getIssue(int id) const override {
       return getOrThrowImpl(issuesById_, id,
                             "Issue with given ID does not exist");
     }
+    // cppcheck-suppress unusedFunction
     Issue saveIssue(const Issue& issue) override {
       return saveImpl(issue, &issuesById_, &nextIssueId_,
                       "Issue with given ID does not exist");
     }
+    // cppcheck-suppress unusedFunction
     bool deleteIssue(int id) override {
       return issuesById_.erase(id) > 0;
     }
@@ -61,6 +64,7 @@ class InMemoryIssueRepository : public IssueRepository {
       }
       return issues;
     }
+    // cppcheck-suppress unusedFunction
     std::vector<Issue> findIssues(
       std::function<bool(const Issue&)> criteria) const override {
       std::vector<Issue> results;
@@ -72,26 +76,31 @@ class InMemoryIssueRepository : public IssueRepository {
       return results;
     }
     // === Comments ===
+    // cppcheck-suppress unusedFunction
     Comment getComment(int id) const override {
       return getOrThrowImpl(commentsById_, id,
                             "Comment with given ID does not exist");
     }
+    // cppcheck-suppress unusedFunction
     Comment saveComment(const Comment& comment) override {
       return saveImpl(comment, &commentsById_, &nextCommentId_,
                       "Comment with given ID does not exist");
     }
+    // cppcheck-suppress unusedFunction
     bool deleteComment(int commentId) override {
       return commentsById_.erase(commentId) > 0;
     }
     // === Users ===
+    // cppcheck-suppress unusedFunction
     User getUser(int id) const override {
       return getOrThrowImpl(userById_, id, "User with given ID does not exist");
     }
+    // cppcheck-suppress unusedFunction
     User saveUser(const User& user) override {
       return saveImpl(user, &userById_, &nextUserId_,
                       "User with given ID does not exist");
     }
-
+    // cppcheck-suppress unusedFunction
     bool deleteUser(int userId) override {
       return userById_.erase(userId) > 0;
     }
