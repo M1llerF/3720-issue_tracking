@@ -7,7 +7,7 @@ TEST(Comment, ConstructNewWithIdZero) {
   EXPECT_EQ(c.getAuthor(), "u1");
   EXPECT_EQ(c.getText(), "hi");
   EXPECT_EQ(c.getTimeStamp(), 0);
-  // NEW: cover the fresh-object path of hasPersistentId()
+  //cover the fresh-object path of hasPersistentId()
   EXPECT_FALSE(c.hasPersistentId());
 }
 
@@ -17,7 +17,7 @@ TEST(Comment, RepoAssignsIdOnce) {
   c.setIdForPersistence(5);
   EXPECT_TRUE(c.hasPersistentId());
   EXPECT_EQ(c.getId(), 5);
-  // NEW: cover the “id already set” guard/throw
+  //cover the “id already set” guard/throw
   EXPECT_THROW(c.setIdForPersistence(6), std::logic_error);
 }
 
