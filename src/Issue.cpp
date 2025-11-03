@@ -51,9 +51,8 @@ bool Issue::removeComment(int comment_id) {
   if (it == comment_ids_.end()) {
     return false;
   }
-  if (description_comment_id_.has_value() &&
-      *description_comment_id_ == comment_id) {
-    description_comment_id_.reset();
+  if (description_comment_id_ == comment_id) {
+    description_comment_id_ = 0;  // clear description
   }
   comment_ids_.erase(it);
   return true;

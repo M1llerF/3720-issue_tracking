@@ -3,33 +3,38 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 /**
- * Issue (Model)
+ * Issue (Model) — C++14 compatible (no std::optional).
  *
  * ID contract:
  *  - New Issue has id == 0 (unsaved).
- *  - Repository assigns a persistent id (>0) exactly once on first save.
- *  - If an Issue already has id > 0, saving overwrites that existing record.
+ *  - Repository assigns a persistent id (>0) once on first save.
+ *  - If id > 0, save overwrites that record.
  *
- * Timestamp:
- *  - TimePoint is an int64 epoch milliseconds to avoid <chrono> in the header.
+ * Sentinels (no std::optional in C++14):
+ *  - description_comment_id_ == 0  => no description set.
+ *  - assigned_to_.empty()          => not assigned.
+ *
+ * Timestamp is an int64 epoch ms to avoid <chrono> in header.
  */
 class Issue {
  public:
-  using TimePoint = std::int64_t;  // epoch ms (or 0 if unset)
+  using TimePoint = std::int64_t;  // epoch ms (0 if unset)
 
  private:
   int id_{0};
   std::string author_id_;
   std::string title_;
-  std::optional<int> description_comment_id_;
-  std::optional<std::string> assigned_to_;
+
+  // Sentinels instead of std::optional
+  int description_comment_id_{0};   // 0 => none
+  std::string assigned_to_;         // empty => none
+
   std::vector<int> comment_ids_;
   TimePoint created_at_{0};
 
@@ -49,12 +54,17 @@ class Issue {
   // ---- accessors ----
   const std::string& getAuthorId() const noexcept { return author_id_; }
   const std::string& getTitle() const noexcept { return title_; }
-  const std::optional<int>& getDescriptionCommentId() const noexcept {
+
+  bool hasDescriptionComment() const noexcept {
+    return description_comment_id_ > 0;
+  }
+  int getDescriptionCommentId() const noexcept {
     return description_comment_id_;
   }
-  const std::optional<std::string>& getAssignedTo() const noexcept {
-    return assigned_to_;
-  }
+
+  bool hasAssignee() const noexcept { return !assigned_to_.empty(); }
+  const std::string& getAssignedTo() const noexcept { return assigned_to_; }
+
   const std::vector<int>& getCommentIds() const noexcept {
     return comment_ids_;
   }
@@ -62,13 +72,13 @@ class Issue {
 
   // ---- mutators / rules ----
   void setTitle(std::string new_title);          // non-empty
-  void setDescriptionCommentId(int comment_id);  // auto-add to comment_ids
+  void setDescriptionCommentId(int comment_id);  // adds to comment_ids if missing
 
   void assignTo(std::string user_id) { assigned_to_ = std::move(user_id); }
-  void unassign() { assigned_to_.reset(); }
+  void unassign() { assigned_to_.clear(); }
 
   void addComment(int comment_id);               // >0, de-dup
-  bool removeComment(int comment_id);            // clears description if needed
+  bool removeComment(int comment_id);            // clears desc if needed
 };
 
 #endif  // ISSUE_HPP_
