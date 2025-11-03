@@ -10,31 +10,27 @@ class Comment {
   using TimePoint = std::int64_t;  // epoch ms (0 if unset)
 
  private:
-  int id_{0}; // 0 -> not yet persisted
+  int id_{0};               // 0 => not yet persisted
   std::string author_id_;
   std::string text_;
   TimePoint timestamp_{0};
 
  public:
   Comment() = default;
-
   Comment(int id,
           std::string author_id,
           std::string text,
           TimePoint timestamp = 0);
 
-  // id helpers
   bool hasPersistentId() const noexcept;
   int getId() const noexcept;
-  void setIdForPersistence(int new_id); // repo assigns >0 once
+  void setIdForPersistence(int new_id);  // repo assigns >0 once
 
-  // accessors
   const std::string& getAuthor() const noexcept;
   const std::string& getText() const noexcept;
   TimePoint getTimeStamp() const noexcept;
 
-  // mutators
-  void setText(std::string new_text); // non empty
+  void setText(std::string new_text);    // non-empty
   void setTimeStamp(TimePoint ts);
 };
 
