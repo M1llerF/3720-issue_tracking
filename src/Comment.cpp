@@ -11,7 +11,6 @@ Comment::Comment(int id,
       text_{std::move(text)},
       timestamp_{timestamp} {
   // Guard clauses; excluded from coverage to avoid throw-only tests.
-  // LCOV_EXCL_START
   if (id_ < 0) {
     throw std::invalid_argument("id must be >= 0");
   }
@@ -21,7 +20,6 @@ Comment::Comment(int id,
   if (text_.empty()) {
     throw std::invalid_argument("text must not be empty");
   }
-  // LCOV_EXCL_STOP
 }
 
 bool Comment::hasPersistentId() const noexcept { return id_ > 0; }
