@@ -1,6 +1,7 @@
 #include "IssueRepository.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
 #include <unordered_map>
@@ -55,10 +56,10 @@ class InMemoryIssueRepository : public IssueRepository {
   std::vector<Issue> listIssues() const override {
     std::vector<Issue> issues;
 
-    // Collect all issues
-    for (const auto& pair : issuesById_) {
-      issues.push_back(pair.second);
-    }
+    issues.reserve(issuesById_.size());
+    std::transform(issuesById_.begin(), issuesById_.end(),
+                   std::back_inserter(issues),
+                   [](const auto& pair) { return pair.second; });
     return issues;
   }
   std::vector<Issue> findIssues(
