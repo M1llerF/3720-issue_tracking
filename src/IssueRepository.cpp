@@ -44,24 +44,29 @@ class InMemoryIssueRepository : public IssueRepository {
   InMemoryIssueRepository() = default;
 
   // === Issues ===
-  Issue getIssue(int id) const override {
-    return getOrThrowImpl(issuesById_, id,
+  Issue getIssue(int issueId) const override {
+    return getOrThrowImpl(issuesById_, issueId,
                           "Issue with given ID does not exist");
   }
+
   Issue saveIssue(const Issue& issue) override {
     return saveImpl(issue, &issuesById_, &nextIssueId_,
                     "Issue with given ID does not exist");
   }
-  bool deleteIssue(int id) override { return issuesById_.erase(id) > 0; }
+
+  bool deleteIssue(int issueId) override {
+    return issuesById_.erase(issueId) > 0;
+  }
+
   std::vector<Issue> listIssues() const override {
     std::vector<Issue> issues;
-
     issues.reserve(issuesById_.size());
     std::transform(issuesById_.begin(), issuesById_.end(),
                    std::back_inserter(issues),
                    [](const auto& pair) { return pair.second; });
     return issues;
   }
+
   std::vector<Issue> findIssues(
       std::function<bool(const Issue&)> criteria) const override {
     std::vector<Issue> results;
@@ -74,26 +79,31 @@ class InMemoryIssueRepository : public IssueRepository {
   }
 
   // === Comments ===
-  Comment getComment(int id) const override {
-    return getOrThrowImpl(commentsById_, id,
+  Comment getComment(int userId) const override {
+    return getOrThrowImpl(commentsById_, userId,
                           "Comment with given ID does not exist");
   }
+
   Comment saveComment(const Comment& comment) override {
     return saveImpl(comment, &commentsById_, &nextCommentId_,
                     "Comment with given ID does not exist");
   }
+
   bool deleteComment(int commentId) override {
     return commentsById_.erase(commentId) > 0;
   }
 
   // === Users ===
-  User getUser(int id) const override {
-    return getOrThrowImpl(userById_, id, "User with given ID does not exist");
+  User getUser(int userId) const override {
+    return getOrThrowImpl(userById_, userId,
+                          "User with given ID does not exist");
   }
+
   User saveUser(const User& user) override {
     return saveImpl(user, &userById_, &nextUserId_,
                     "User with given ID does not exist");
   }
+
   bool deleteUser(int userId) override { return userById_.erase(userId) > 0; }
 };
 
