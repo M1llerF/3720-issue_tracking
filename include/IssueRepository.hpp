@@ -6,6 +6,9 @@
 #include <optional>
 #include <string>
 #include <vector>
+// #include "Comment.hpp"
+// #include "Issue.hpp"
+// #include "User.hpp"
 //! Will need to change when "models" are implemented
 #include "models.hpp"
 

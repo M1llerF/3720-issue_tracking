@@ -1,7 +1,6 @@
 #include "IssueRepository.hpp"
 
 #include <algorithm>
-#include <ctime>
 #include <memory>
 #include <stdexcept>
 #include <unordered_map>
