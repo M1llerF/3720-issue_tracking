@@ -85,7 +85,7 @@ class Issue {
   void addComment(int comment_id);
   bool removeComment(int comment_id);
 
-  // full Comment object API
+  // full Comment object API, here the comments can be added/removed/found
   void addComment(const Comment& comment);
   void addComment(Comment&& comment);
 
