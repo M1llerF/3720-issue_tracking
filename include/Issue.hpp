@@ -45,12 +45,12 @@ class Issue {
   bool hasDescriptionComment() const noexcept {
     return description_comment_id_ > 0;
   }
-  int getDescriptionCommentId() const noexcept { return description_comment_id_; }
+  int getDescriptionCommentId() const noexcept { return description_comment_id_;}
 
   bool hasAssignee() const noexcept { return !assigned_to_.empty(); }
   const std::string& getAssignedTo() const noexcept { return assigned_to_; }
 
-  const std::vector<int>& getCommentIds() const noexcept { return comment_ids_; }
+  const std::vector<int>& getCommentIds() const noexcept { return comment_ids_;}
   const std::vector<Comment>& getComments() const noexcept { return comments_; }
   TimePoint getTimestamp() const noexcept { return created_at_; }
 
