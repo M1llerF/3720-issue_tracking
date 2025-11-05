@@ -23,7 +23,8 @@ TEST(IssueModel, SetIdForPersistence_OnceOnly_PositiveOnly) {
   EXPECT_EQ(is.getId(), 101);
 
   EXPECT_THROW(is.setIdForPersistence(202), std::logic_error);
-  EXPECT_THROW(Issue{-1, "u", "t", 0}, std::invalid_argument);
+  // wrap to avoid macro arg parsing
+  EXPECT_THROW((Issue(-1, "u", "t", 0)), std::invalid_argument);
   EXPECT_THROW(is.setIdForPersistence(0), std::invalid_argument);
 }
 
@@ -48,7 +49,7 @@ TEST(IssueModel, AddCommentId_DeDup_And_Validation) {
   EXPECT_THROW(is.addComment(-5), std::invalid_argument);
 
   is.addComment(10);
-  is.addComment(10);  // de-dup
+  is.addComment(10);
   ASSERT_EQ(is.getCommentIds().size(), 1u);
   EXPECT_EQ(is.getCommentIds()[0], 10);
 }
@@ -56,7 +57,7 @@ TEST(IssueModel, AddCommentId_DeDup_And_Validation) {
 TEST(IssueModel, SetDescription_AddsIdIfMissing) {
   Issue is{0, "u1", "T", 0};
   EXPECT_FALSE(is.hasDescriptionComment());
-  is.setDescriptionCommentId(42);  // adds 42 to ID list
+  is.setDescriptionCommentId(42);
   EXPECT_TRUE(is.hasDescriptionComment());
   EXPECT_EQ(is.getDescriptionCommentId(), 42);
   ASSERT_EQ(is.getCommentIds().size(), 1u);
@@ -73,7 +74,7 @@ TEST(IssueModel, RemoveComment_ClearsDescriptionIfThatId) {
   EXPECT_FALSE(is.hasDescriptionComment());
   EXPECT_TRUE(is.getCommentIds().empty());
 
-  EXPECT_FALSE(is.removeComment(7));  // already removed
+  EXPECT_FALSE(is.removeComment(7));
 }
 
 // -------------------------------------
@@ -86,7 +87,6 @@ TEST(IssueModel, AddCommentObject_StoresAndSyncsIds) {
   Comment c{0, "u2", "first text", 0};
   c.setIdForPersistence(101);
 
-  // Add object — appears in objects and ids
   is.addComment(c);
   ASSERT_EQ(is.getComments().size(), 1u);
   EXPECT_EQ(is.getComments()[0].getId(), 101);
@@ -96,7 +96,6 @@ TEST(IssueModel, AddCommentObject_StoresAndSyncsIds) {
   ASSERT_EQ(is.getCommentIds().size(), 1u);
   EXPECT_EQ(is.getCommentIds()[0], 101);
 
-  // Update same id with new text (replace existing)
   Comment upd{101, "u2", "updated text", 0};
   is.addComment(upd);
   ASSERT_EQ(is.getComments().size(), 1u);
@@ -112,13 +111,11 @@ TEST(IssueModel, FindCommentById_ConstAndMutable) {
   is.addComment(c1);
   is.addComment(c2);
 
-  // const lookup
   const Issue& cis = is;
   const Comment* pc = cis.findCommentById(6);
   ASSERT_NE(pc, nullptr);
   EXPECT_EQ(pc->getAuthor(), "b");
 
-  // mutable lookup and mutate in place
   Comment* pm = is.findCommentById(5);
   ASSERT_NE(pm, nullptr);
   pm->setText("mutated");
@@ -126,7 +123,6 @@ TEST(IssueModel, FindCommentById_ConstAndMutable) {
   ASSERT_NE(pc2, nullptr);
   EXPECT_EQ(pc2->getText(), "mutated");
 
-  // missing
   EXPECT_EQ(cis.findCommentById(999), nullptr);
 }
 
@@ -146,7 +142,6 @@ TEST(IssueModel, RemoveCommentById_RemovesBothAndClearsDesc) {
   EXPECT_TRUE(is.getComments().empty());
   EXPECT_TRUE(is.getCommentIds().empty());
 
-  // Removing again returns false
   EXPECT_FALSE(is.removeCommentById(77));
 }
 

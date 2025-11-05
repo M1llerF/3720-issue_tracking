@@ -1,7 +1,7 @@
 #include "Issue.hpp"
 
 // ---------------------------
-// Constructors / validation
+// ctors / validation
 // ---------------------------
 
 Issue::Issue(int id,
@@ -12,7 +12,6 @@ Issue::Issue(int id,
       author_id_{std::move(author_id)},
       title_{std::move(title)},
       created_at_{created_at} {
-  // Validate invariants
   if (id_ < 0) {
     throw std::invalid_argument("id must be >= 0");
   }
@@ -25,11 +24,10 @@ Issue::Issue(int id,
 }
 
 // ---------------------------
-// Id helpers (persistence)
+// id helpers (persistence)
 // ---------------------------
 
 void Issue::setIdForPersistence(int new_id) {
-  // Only assign once, and only positive ids are valid for persisted records
   if (hasPersistentId()) {
     throw std::logic_error("id already set");
   }
@@ -40,11 +38,10 @@ void Issue::setIdForPersistence(int new_id) {
 }
 
 // ---------------------------
-// Mutators / rules
+// mutators / rules
 // ---------------------------
 
 void Issue::setTitle(std::string new_title) {
-  // Enforce non-empty title at all times
   if (new_title.empty()) {
     throw std::invalid_argument("title must not be empty");
   }
@@ -52,7 +49,6 @@ void Issue::setTitle(std::string new_title) {
 }
 
 void Issue::addComment(int comment_id) {
-  // Add a comment id to the id list (de-dup)
   if (comment_id <= 0) {
     throw std::invalid_argument("comment_id must be > 0");
   }
@@ -64,8 +60,6 @@ void Issue::addComment(int comment_id) {
 }
 
 bool Issue::removeComment(int comment_id) {
-  // Remove a comment id from the id list. If it was the description id,
-  // clear it.
   auto it =
       std::find(comment_ids_.begin(), comment_ids_.end(), comment_id);
   if (it == comment_ids_.end()) {
@@ -79,7 +73,6 @@ bool Issue::removeComment(int comment_id) {
 }
 
 void Issue::setDescriptionCommentId(int comment_id) {
-  // Link a description comment; ensure the id is tracked in comment_ids_
   if (comment_id <= 0) {
     throw std::invalid_argument("comment_id must be > 0");
   }
@@ -92,17 +85,15 @@ void Issue::setDescriptionCommentId(int comment_id) {
 }
 
 // --------------------------------------------
-// Full Comment object support (in-memory store)
+// full Comment object support (in-memory store)
 // --------------------------------------------
 
 void Issue::addComment(const Comment& comment) {
-  // Require persisted comment (id > 0)
   const int commentId = comment.getId();
   if (commentId <= 0) {
     throw std::invalid_argument("comment.id must be > 0");
   }
 
-  // Upsert into comments_ by id
   auto it = std::find_if(
       comments_.begin(),
       comments_.end(),
@@ -113,21 +104,18 @@ void Issue::addComment(const Comment& comment) {
   if (it == comments_.end()) {
     comments_.push_back(comment);
   } else {
-    *it = comment;  // replace with latest state
+    *it = comment;
   }
 
-  // Keep the id list in sync
   addComment(commentId);
 }
 
 void Issue::addComment(Comment&& comment) {
-  // Require persisted comment (id > 0)
   const int commentId = comment.getId();
   if (commentId <= 0) {
     throw std::invalid_argument("comment.id must be > 0");
   }
 
-  // Upsert (move) into comments_ by id
   auto it = std::find_if(
       comments_.begin(),
       comments_.end(),
@@ -141,12 +129,10 @@ void Issue::addComment(Comment&& comment) {
     *it = std::move(comment);
   }
 
-  // Keep the id list in sync
   addComment(commentId);
 }
 
 const Comment* Issue::findCommentById(int id) const noexcept {
-  // Read-only lookup by id; nullptr if not found
   auto it = std::find_if(
       comments_.begin(),
       comments_.end(),
@@ -157,7 +143,6 @@ const Comment* Issue::findCommentById(int id) const noexcept {
 }
 
 Comment* Issue::findCommentById(int id) noexcept {
-  // Mutable lookup by id; nullptr if not found
   auto it = std::find_if(
       comments_.begin(),
       comments_.end(),
@@ -168,7 +153,6 @@ Comment* Issue::findCommentById(int id) noexcept {
 }
 
 bool Issue::removeCommentById(int id) {
-  // Remove from object store if present
   auto it = std::find_if(
       comments_.begin(),
       comments_.end(),
@@ -179,7 +163,6 @@ bool Issue::removeCommentById(int id) {
     comments_.erase(it);
   }
 
-  // Always try to remove from id list to keep both stores consistent.
-  // This also clears description if it was pointing to 'id'.
+  // also clears description if it was that id
   return removeComment(id);
 }
