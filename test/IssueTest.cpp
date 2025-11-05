@@ -22,9 +22,9 @@ TEST(IssueModel, SetIdForPersistence_OnceOnly_PositiveOnly) {
   EXPECT_TRUE(is.hasPersistentId());
   EXPECT_EQ(is.getId(), 101);
 
-  EXPECT_THROW(is.setIdForPersistence(202), std::logic_error);      // second time
-  EXPECT_THROW(Issue{ -1, "u", "t", 0 }, std::invalid_argument);    // ctor guard
-  EXPECT_THROW(is.setIdForPersistence(0), std::invalid_argument);   // non-positive
+  EXPECT_THROW(is.setIdForPersistence(202), std::logic_error);
+  EXPECT_THROW(Issue{-1, "u", "t", 0}, std::invalid_argument);
+  EXPECT_THROW(is.setIdForPersistence(0), std::invalid_argument);
 }
 
 // -------------------------------
@@ -56,7 +56,7 @@ TEST(IssueModel, AddCommentId_DeDup_And_Validation) {
 TEST(IssueModel, SetDescription_AddsIdIfMissing) {
   Issue is{0, "u1", "T", 0};
   EXPECT_FALSE(is.hasDescriptionComment());
-  is.setDescriptionCommentId(42);   // should also add 42 to ID list
+  is.setDescriptionCommentId(42);  // adds 42 to ID list
   EXPECT_TRUE(is.hasDescriptionComment());
   EXPECT_EQ(is.getDescriptionCommentId(), 42);
   ASSERT_EQ(is.getCommentIds().size(), 1u);
@@ -83,11 +83,10 @@ TEST(IssueModel, RemoveComment_ClearsDescriptionIfThatId) {
 TEST(IssueModel, AddCommentObject_StoresAndSyncsIds) {
   Issue is{0, "u1", "T", 0};
 
-  // Persisted comment (id > 0)
   Comment c{0, "u2", "first text", 0};
   c.setIdForPersistence(101);
 
-  // Add object — should appear in objects and ids
+  // Add object — appears in objects and ids
   is.addComment(c);
   ASSERT_EQ(is.getComments().size(), 1u);
   EXPECT_EQ(is.getComments()[0].getId(), 101);
@@ -98,16 +97,18 @@ TEST(IssueModel, AddCommentObject_StoresAndSyncsIds) {
   EXPECT_EQ(is.getCommentIds()[0], 101);
 
   // Update same id with new text (replace existing)
-  Comment updated{101, "u2", "updated text", 0};  // directly constructed with id>0 ok
-  is.addComment(updated);
+  Comment upd{101, "u2", "updated text", 0};
+  is.addComment(upd);
   ASSERT_EQ(is.getComments().size(), 1u);
   EXPECT_EQ(is.getComments()[0].getText(), "updated text");
 }
 
 TEST(IssueModel, FindCommentById_ConstAndMutable) {
   Issue is{0, "u1", "T", 0};
-  Comment c1{0, "a", "x", 0}; c1.setIdForPersistence(5);
-  Comment c2{0, "b", "y", 0}; c2.setIdForPersistence(6);
+  Comment c1{0, "a", "x", 0};
+  c1.setIdForPersistence(5);
+  Comment c2{0, "b", "y", 0};
+  c2.setIdForPersistence(6);
   is.addComment(c1);
   is.addComment(c2);
 
@@ -129,9 +130,10 @@ TEST(IssueModel, FindCommentById_ConstAndMutable) {
   EXPECT_EQ(cis.findCommentById(999), nullptr);
 }
 
-TEST(IssueModel, RemoveCommentById_RemovesObjectsAndIds_AndClearsDescription) {
+TEST(IssueModel, RemoveCommentById_RemovesBothAndClearsDesc) {
   Issue is{0, "u1", "T", 0};
-  Comment c{0, "u2", "desc", 0}; c.setIdForPersistence(77);
+  Comment c{0, "u2", "desc", 0};
+  c.setIdForPersistence(77);
   is.addComment(c);
   is.setDescriptionCommentId(77);
 
@@ -139,7 +141,7 @@ TEST(IssueModel, RemoveCommentById_RemovesObjectsAndIds_AndClearsDescription) {
   ASSERT_EQ(is.getComments().size(), 1u);
   ASSERT_EQ(is.getCommentIds().size(), 1u);
 
-  EXPECT_TRUE(is.removeCommentById(77));  // removes from both stores
+  EXPECT_TRUE(is.removeCommentById(77));
   EXPECT_FALSE(is.hasDescriptionComment());
   EXPECT_TRUE(is.getComments().empty());
   EXPECT_TRUE(is.getCommentIds().empty());
