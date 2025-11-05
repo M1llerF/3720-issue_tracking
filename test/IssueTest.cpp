@@ -17,15 +17,22 @@ TEST(IssueModel, NewIssue_IdZero_HasNoPersistentId) {
 }
 
 TEST(IssueModel, SetIdForPersistence_OnceOnly_PositiveOnly) {
+  // invalid_argument on fresh issue with non-positive id
+  Issue fresh{0, "u1", "T", 0};
+  EXPECT_THROW(fresh.setIdForPersistence(0), std::invalid_argument);
+
+  // set once normally
   Issue is{0, "u1", "T", 0};
   is.setIdForPersistence(101);
   EXPECT_TRUE(is.hasPersistentId());
   EXPECT_EQ(is.getId(), 101);
 
+  // logic_error on any subsequent set (even if value is bad)
   EXPECT_THROW(is.setIdForPersistence(202), std::logic_error);
-  // wrap to avoid macro arg parsing
+  EXPECT_THROW(is.setIdForPersistence(0), std::logic_error);
+
+  // ctor guard (wrap temporary to avoid macro arg parsing)
   EXPECT_THROW((Issue(-1, "u", "t", 0)), std::invalid_argument);
-  EXPECT_THROW(is.setIdForPersistence(0), std::invalid_argument);
 }
 
 // -------------------------------
