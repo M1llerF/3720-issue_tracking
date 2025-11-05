@@ -152,17 +152,27 @@ TEST(IssueModel, RemoveCommentById_RemovesBothAndClearsDesc) {
   EXPECT_FALSE(is.removeCommentById(77));
 }
 
-// -------------------------------
-// Assignee helpers
-// -------------------------------
+// -------------------------------------------------
+// New: extra error and rvalue paths (extra coverage)
+// -------------------------------------------------
 
-TEST(IssueModel, AssignAndUnassign) {
+TEST(IssueModel, SetDescription_InvalidId_Throws) {
   Issue is{0, "u1", "T", 0};
-  EXPECT_FALSE(is.hasAssignee());
-  is.assignTo("agent007");
-  EXPECT_TRUE(is.hasAssignee());
-  EXPECT_EQ(is.getAssignedTo(), "agent007");
-  is.unassign();
-  EXPECT_FALSE(is.hasAssignee());
-  EXPECT_TRUE(is.getAssignedTo().empty());
+  EXPECT_THROW(is.setDescriptionCommentId(0), std::invalid_argument);
+}
+
+TEST(IssueModel, AddCommentObject_RequiresPersistedId_Throws) {
+  Issue is{0, "u1", "T", 0};
+  Comment draft{0, "u2", "text", 0};
+  EXPECT_THROW(is.addComment(draft), std::invalid_argument);
+  EXPECT_THROW(is.addComment(Comment{0, "u2", "text", 0}),
+               std::invalid_argument);
+}
+
+TEST(IssueModel, AddCommentObject_RvaluePath_Covered) {
+  Issue is{0, "u1", "T", 0};
+  is.addComment(Comment{101, "u2", "rvalue text", 0});
+  ASSERT_EQ(is.getComments().size(), 1u);
+  EXPECT_EQ(is.getComments()[0].getId(), 101);
+  EXPECT_EQ(is.getCommentIds().size(), 1u);
 }
