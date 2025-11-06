@@ -28,6 +28,12 @@ PROJECT_SRC_DIR = src/project
 GTEST_DIR = test
 SRC_INCLUDE = include
 INCLUDE = -I ${SRC_INCLUDE}
+SRC_SOURCES = $(wildcard $(SRC_DIR)/*.cpp) \
+              $(wildcard $(SRC_DIR)/controller/*.cpp) \
+              $(wildcard $(SRC_DIR)/model/*.cpp) \
+              $(wildcard $(SRC_DIR)/view/*.cpp)
+PROJECT_SOURCES = $(wildcard $(PROJECT_SRC_DIR)/*.cpp)
+GTEST_SOURCES = $(wildcard $(GTEST_DIR)/*.cpp)
 
 # Tool variables
 GCOV = gcov
@@ -93,13 +99,13 @@ clean: clean-cov clean-docs clean-exec clean-obj clean-temp
 # using the files in include, src, and test, but not src/project
 ${GTEST}: ${GTEST_DIR} ${SRC_DIR} clean-exec
 	${CXX} ${CXXFLAGS} -o ./${GTEST} ${INCLUDE} \
-	${GTEST_DIR}/*.cpp ${SRC_DIR}/*.cpp ${LINKFLAGS}
+	${GTEST_SOURCES} ${SRC_SOURCES} ${LINKFLAGS}
 
 # compilation for making the project
 # using the files in include, src, and src/project, but not test
 compileProject: ${SRC_DIR} ${PROJECT_SRC_DIR} clean-exec
 	${CXX} ${CXXVERSION} -o ${PROJECT} ${INCLUDE} \
-	${SRC_DIR}/*.cpp ${PROJECT_SRC_DIR}/*.cpp
+	${SRC_SOURCES} ${PROJECT_SOURCES}
 
 ################################################################################
 # Test targets
@@ -115,7 +121,7 @@ memcheck: ${GTEST}
 # To perform the code coverage checks
 coverage: clean-exec clean-cov
 	${CXX} ${CXXWITHCOVERAGEFLAGS} -o ./${GTEST} ${INCLUDE} \
-	${GTEST_DIR}/*.cpp ${SRC_DIR}/*.cpp ${LINKFLAGS}
+	${GTEST_SOURCES} ${SRC_SOURCES} ${LINKFLAGS}
 	./${GTEST}
 	# Determine code coverage
 	${LCOV} --capture --gcov-tool ${GCOV} --directory . --output-file \
