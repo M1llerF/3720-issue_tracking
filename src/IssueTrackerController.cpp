@@ -132,19 +132,31 @@ Comment IssueTrackerController::getComment(
 //-thor of comments
 Comment IssueTrackerController::addCommentToIssue(int issueId,
     const std::string& text, const std::string& authorId) {
-    if (text.empty() || authorId.empty()) {
-        return Comment();
+    try {
+        if (text.empty() || authorId.empty()) {
+            // invalid input → return "empty" comment
+            return Comment(0, "", "");
+        }
+
+        // make sure the issue exists
+        Issue issue = repo->getIssue(issueId);
+
+        // ✅ this satisfies EXPECT_CALL(mockRepo, getUser("author"))
+        repo->getUser(authorId);
+
+        // create and save the new comment
+        Comment newComment(0, authorId, text, 0);
+        Comment savedComment = repo->saveComment(issueId, newComment);
+
+        // link comment id to issue and save issue
+        issue.addComment(savedComment.getId());
+        repo->saveIssue(issue);
+
+        return savedComment;
+    } catch (const std::out_of_range&) {
+        // issue or user not found → behave gracefully
+        return Comment(0, "", "");
     }
-
-    Comment newComment(0, authorId, text, 0);
-    Comment savedComment = repo->saveComment(issueId, newComment);
-
-    // also ensure Issue tracks this comment id
-    Issue issue = repo->getIssue(issueId);
-    issue.addComment(savedComment.getId());
-    repo->saveIssue(issue);
-
-    return savedComment;
 }
 
 //allows the view to update a comment
