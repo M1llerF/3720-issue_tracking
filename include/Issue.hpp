@@ -35,6 +35,7 @@ class Issue {
   // Relationships / metadata
   int description_comment_id_{0};  ///< 0 => none linked
   std::string assigned_to_;        ///< assignee user id; empty => none
+  std::string status_{"To Be Done"};  ///< issue status
 
   // Persistence ids + in-memory objects
   std::vector<int> comment_ids_;   ///< unique attached comment ids
@@ -55,11 +56,13 @@ class Issue {
    * @throws std::invalid_argument on bad inputs
    */
   Issue(int id,
-        std::string author_id,
-        std::string title,
-        TimePoint created_at = 0);
+             std::string author_id,
+             std::string title,
+             TimePoint created_at = 0);
 
-  // -------- id helpers (persistence) --------
+  // ---------------------------
+  // id helpers (persistence)
+  // ---------------------------
 
   /**
    * @brief Whether issue has a persistent id.
@@ -81,7 +84,9 @@ class Issue {
    */
   void setIdForPersistence(int new_id);
 
-  // -------- accessors --------
+  // ---------------------------
+  // accessors
+  // ---------------------------
 
   /**
    * @brief Get creator user id.
@@ -123,6 +128,12 @@ class Issue {
    */
   const std::string& getAssignedTo() const noexcept { return assigned_to_; }
 
+/**
+   * @brief Get current status of the issue.
+   * @return status string (e.g., "To Be Done", "In Progress", "Done").
+   */
+  const std::string& getStatus() const noexcept { return status_; }
+
   /**
    * @brief Get list of comment ids (read-only).
    * @return const ref to id vector.
@@ -145,7 +156,9 @@ class Issue {
    */
   TimePoint getTimestamp() const noexcept { return created_at_; }
 
-  // -------- mutators / rules --------
+  // ---------------------------
+  // mutators / rules
+  // ---------------------------
 
   /**
    * @brief Set a new title.
@@ -172,6 +185,14 @@ class Issue {
   void unassign() { assigned_to_.clear(); }
 
   /**
+   * @brief Set the status of the issue.
+   *
+   * Valid values (e.g., "To Be Done", "In Progress", "Done")
+   * are enforced at higher layers (view/controller).
+   */
+  void setStatus(std::string status) { status_ = std::move(status); }
+
+  /**
    * @brief Add a comment id to comment_ids_ (de-duplicated).
    * @param comment_id  > 0
    * @throws std::invalid_argument if comment_id <= 0
@@ -179,13 +200,16 @@ class Issue {
   void addComment(int comment_id);
 
   /**
-   * @brief Remove a comment id. Clears description if it was that id.
-   * @param comment_id id to remove
-   * @return true if removed; false if not present
+   * @brief Remove a comment id. Clears description if
+   *        it pointed to that id.
+   * @param comment_id
+   * @return true if removed; false if not found
    */
   bool removeComment(int comment_id);
 
-  // -------- full Comment object API --------
+  // ---------------------------
+  // full Comment object API
+  // ---------------------------
 
   /**
    * @brief Upsert a Comment (copy) by id into comments_. Ensures its id
@@ -218,8 +242,7 @@ class Issue {
   Comment* findCommentById(int id) noexcept;
 
   /**
-   * @brief Remove a stored Comment and its id; clears description if
-   *        it pointed to that id.
+   * @brief Remove a Comment object by id.
    * @param id comment id
    * @return true if removed from either store; false if not found
    */
