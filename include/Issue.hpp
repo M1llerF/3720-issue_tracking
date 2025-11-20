@@ -14,16 +14,13 @@
  *
  * functions as aggregate root for Comments:
  *  - New Issue starts with id == 0; repository assigns > 0 via
- *    setIdForPersistence() once.
- *  - author_id_ and title_ are non-empty (validated).
- *  - description_comment_id_ == 0 => no description linked.
- *  - assigned_to_ empty => unassigned.
- *  - We keep both comment id list (persistence) and Comment objects
- *    (in-memory lookups/edits).
+ *    setIdForPersistence().
+ *  - Comments are linked both as ids (for persistence) and as full objects
+ *    (for in-memory use).
  */
 class Issue {
  public:
-  /// @brief Epoch milliseconds; 0 means unknown/unset.
+  /// Timestamp type in epoch milliseconds.
   using TimePoint = std::int64_t;
 
  private:
@@ -37,7 +34,7 @@ class Issue {
   std::string assigned_to_;        ///< assignee user id; empty => none
   std::string status_{"To Be Done"};  ///< issue status
 
-  // Persistence ids + in-memory objects
+  // Persistence ids + in-memory object
   std::vector<int> comment_ids_;   ///< unique attached comment ids
   std::vector<Comment> comments_;  ///< stored Comment objects
 
@@ -53,28 +50,25 @@ class Issue {
    * @param author_id   non-empty creator id
    * @param title       non-empty title
    * @param created_at  epoch ms (0 allowed for unknown)
-   * @throws std::invalid_argument on bad inputs
+   *
+   * @throws std::invalid_argument for invalid arguments
    */
   Issue(int id,
-             std::string author_id,
-             std::string title,
-             TimePoint created_at = 0);
+        std::string author_id,
+        std::string title,
+        TimePoint created_at);
 
-  // ---------------------------
-  // id helpers (persistence)
-  // ---------------------------
+  // -------- id helpers (persistence) --------
 
   /**
-   * @brief Whether issue has a persistent id.
-   * @return true if id_ > 0, else false.
+   * @brief Check if issue has a persistent (non-zero) id.
    */
-  bool hasPersistentId() const noexcept { return id_ > 0; }
+  bool hasPersistentId() const { return id_ > 0; }
 
   /**
-   * @brief Get current id.
-   * @return id (0 if not yet persisted).
+   * @brief Get id (0 => not yet persisted).
    */
-  int getId() const noexcept { return id_; }
+  int getId() const { return id_; }
 
   /**
    * @brief Assign persistent id exactly once.
@@ -84,113 +78,67 @@ class Issue {
    */
   void setIdForPersistence(int new_id);
 
-  // ---------------------------
-  // accessors
-  // ---------------------------
+  // -------- accessors --------
 
   /**
    * @brief Get creator user id.
    * @return non-empty author id.
    */
-  const std::string& getAuthorId() const noexcept { return author_id_; }
+  const std::string& getAuthorId() const { return author_id_; }
 
   /**
    * @brief Get title.
-   * @return non-empty title.
    */
-  const std::string& getTitle() const noexcept { return title_; }
+  const std::string& getTitle() const { return title_; }
 
   /**
-   * @brief Whether description comment is linked.
-   * @return true if description_comment_id_ > 0.
-   */
-  bool hasDescriptionComment() const noexcept {
-    return description_comment_id_ > 0;
-  }
-
-  /**
-   * @brief Get description comment id.
-   * @return id (0 if none).
-   */
-  int getDescriptionCommentId() const noexcept {
-    return description_comment_id_;
-  }
-
-  /**
-   * @brief Whether issue has an assignee.
-   * @return true if assigned_to_ not empty.
-   */
-  bool hasAssignee() const noexcept { return !assigned_to_.empty(); }
-
-  /**
-   * @brief Get assignee user id.
-   * @return user id (empty if unassigned).
-   */
-  const std::string& getAssignedTo() const noexcept { return assigned_to_; }
-
-/**
-   * @brief Get current status of the issue.
-   * @return status string (e.g., "To Be Done", "In Progress", "Done").
-   */
-  const std::string& getStatus() const noexcept { return status_; }
-
-  /**
-   * @brief Get list of comment ids (read-only).
-   * @return const ref to id vector.
-   */
-  const std::vector<int>& getCommentIds() const noexcept {
-    return comment_ids_;
-  }
-
-  /**
-   * @brief Get list of stored Comment objects (read-only).
-   * @return const ref to comments_ vector.
-   */
-  const std::vector<Comment>& getComments() const noexcept {
-    return comments_;
-  }
-
-  /**
-   * @brief Get creation timestamp.
-   * @return epoch ms (0 if unknown).
-   */
-  TimePoint getTimestamp() const noexcept { return created_at_; }
-
-  // ---------------------------
-  // mutators / rules
-  // ---------------------------
-
-  /**
-   * @brief Set a new title.
-   * @param new_title  non-empty
+   * @brief Set title (non-empty).
    * @throws std::invalid_argument if empty
    */
   void setTitle(std::string new_title);
 
   /**
-   * @brief Link description to a comment id and ensure it is tracked
-   *        in comment_ids_.
-   * @param comment_id  > 0
-   * @throws std::invalid_argument if comment_id <= 0
+   * @brief Get current assignee user id (empty => unassigned).
    */
-  void setDescriptionCommentId(int comment_id);
+  const std::string& getAssignedTo() const { return assigned_to_; }
 
   /**
-   * @brief Assign the issue to a user id (empty clears).
-   * @param user_id user id (empty allowed to clear)
+   * @brief Assign to a user id (no validation at this layer).
    */
   void assignTo(std::string user_id) { assigned_to_ = std::move(user_id); }
 
-  /// @brief Clear the assignee.
+  /**
+   * @brief Remove any assignee.
+   */
   void unassign() { assigned_to_.clear(); }
 
   /**
-   * @brief Set the status of the issue.
+   * @brief Returns the current status value.
+   */
+  const std::string& getStatus() const { return status_; }
+
+  /**
+   * @brief Updates status.
    *
-   * Valid values (e.g., "To Be Done", "In Progress", "Done")
-   * are enforced at higher layers (view/controller).
+   * We keep it as a free string; valid values (e.g., "To Be Done",
+   * "In Progress", "Done") are enforced at higher layers.
    */
   void setStatus(std::string status) { status_ = std::move(status); }
+
+  /**
+   * @brief Get id of the comment used as description (0 => none).
+   */
+  int getDescriptionCommentId() const { return description_comment_id_; }
+
+  /**
+   * @brief Whether there is a description comment linked.
+   */
+  bool hasDescriptionComment() const { return description_comment_id_ > 0; }
+
+  /**
+   * @brief Get list of comment ids.
+   */
+  const std::vector<int>& getCommentIds() const { return comment_ids_; }
 
   /**
    * @brief Add a comment id to comment_ids_ (de-duplicated).
@@ -200,59 +148,74 @@ class Issue {
   void addComment(int comment_id);
 
   /**
-   * @brief Remove a comment id. Clears description if
-   *        it pointed to that id.
-   * @param comment_id
-   * @return true if removed; false if not found
+   * @brief Remove comment id (and clear description link if needed).
+   * @param comment_id id to remove
+   * @return true if removed, false if id not present
    */
   bool removeComment(int comment_id);
 
-  // ---------------------------
-  // full Comment object API
-  // ---------------------------
+  /**
+   * @brief Set description comment id and ensure it's in comment_ids_.
+   * @param comment_id  > 0
+   * @throws std::invalid_argument if comment_id <= 0
+   */
+  void setDescriptionCommentId(int comment_id);
+
+  // ------------ full Comment object management ------------
 
   /**
-   * @brief Upsert a Comment (copy) by id into comments_. Ensures its id
-   *        is in comment_ids_.
-   * @param comment  Comment with id > 0
+   * @brief Access stored comments (const).
+   */
+  const std::vector<Comment>& getComments() const { return comments_; }
+
+  /**
+   * @brief Access stored comments (non-const).
+   */
+  std::vector<Comment>& getComments() { return comments_; }
+
+  /**
+   * @brief Add/update a full Comment object (copy).
+   *
+   * Requires comment.getId() > 0, and the Issue is assumed persisted.
+   *
    * @throws std::invalid_argument if comment id <= 0
    */
   void addComment(const Comment& comment);
 
   /**
-   * @brief Upsert a Comment (move) by id into comments_. Ensures its id
-   *        is in comment_ids_.
-   * @param comment  rvalue Comment with id > 0
+   * @brief Add/update a full Comment object (move).
+   *
+   * Requires comment.getId() > 0, and the Issue is assumed persisted.
+   *
    * @throws std::invalid_argument if comment id <= 0
    */
   void addComment(Comment&& comment);
 
   /**
-   * @brief Find a comment by id (read-only).
-   * @param id  comment id
-   * @return pointer to Comment or nullptr if not found
+   * @brief Find Comment by id (const).
+   * @return pointer to Comment or nullptr if not found.
    */
   const Comment* findCommentById(int id) const noexcept;
 
   /**
-   * @brief Find a comment by id (mutable).
-   * @param id  comment id
-   * @return pointer to Comment or nullptr if not found
+   * @brief Find Comment by id (non-const).
+   * @return pointer to Comment or nullptr if not found.
    */
   Comment* findCommentById(int id) noexcept;
 
   /**
-   * @brief Remove a Comment object by id.
+   * @brief Remove a stored Comment object by id, and keep comment_ids_
+   *        in sync (including description id).
    * @param id comment id
    * @return true if removed from either store; false if not found
    */
   bool removeCommentById(int id);
 
   /**
-   * @brief Getter method for time of creation sets it to a string
-   * @return String of Time Stamp
+   * @brief Getter for creation time.
+   * @return TimePoint epoch milliseconds
    */
-    const TimePoint& getCreatedAt() const { return created_at_; }
+  const TimePoint& getCreatedAt() const { return created_at_; }
 };
 
 #endif  // ISSUE_HPP_
