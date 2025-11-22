@@ -43,7 +43,7 @@ class IssueTrackerController {
      * @return Issue The newly created issue object
      */
     virtual Issue createIssue(const std::string& title,
-        const std::string& desc, const std::string& assignedTo);
+        const std::string& desc, const User& user);
 
     /**
      * @brief Retrieves an issue by its ID
@@ -62,7 +62,7 @@ class IssueTrackerController {
      * @return bool True if update was successful, false otherwise
      */
     virtual bool updateIssueField(int id, const std::string& field,
-        const std::string& value);
+        const std::string& value, User user);
 
     /**
      * @brief Assigns a user to an existing issue
@@ -71,7 +71,7 @@ class IssueTrackerController {
      * @param user The user ID to assign to the issue
      * @return bool True if assignment was successful, false otherwise
      */
-    virtual bool assignUserToIssue(int issueId, const std::string& user);
+    virtual bool assignUserToIssue(int issueId, const User& user);
 
     /**
      * @brief Removes assignment from an issue
@@ -79,7 +79,7 @@ class IssueTrackerController {
      * @param issueId The ID of the issue to unassign
      * @return bool True if unassignment was successful, false otherwise
      */
-    virtual bool unassignUserFromIssue(int issueId);
+    virtual bool unassignUserFromIssue(int issueId, User user);
 
     /**
      * @brief Deletes an issue from the system
@@ -135,7 +135,7 @@ class IssueTrackerController {
      * @param commentId The ID of the comment to delete
      * @return bool True if deletion was successful, false otherwise
      */
-    virtual bool deleteComment(int issueId, int commentId);
+    virtual bool deleteComment(int issueId, int commentId, User user);
 
     /**
      * @brief Creates a new user in the system
@@ -196,4 +196,4 @@ class IssueTrackerController {
     virtual std::vector<User> listAllUsers();
 };
 
-#endif  // ISSUE_TRACKER_CONTROLLER_H
+#endif

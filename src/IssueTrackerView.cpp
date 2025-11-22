@@ -326,14 +326,14 @@ void IssueTrackerView::createUser() {
     } while (name.empty());
 
     int num_of_roles = 3;
-    std::cout << "1) Owner\n2) Developer\n3) Maintainer\n" <<
+    std::cout << "1) Owner\n2) Developer\n3) Reporter\n" <<
     "Enter role: ";
 
     int userinput = getvalidInt(num_of_roles);
     switch (userinput) {
         case 1: role = "Owner"; break;
         case 2: role = "Developer"; break;
-        case 3: role = "Maintainer"; break;
+        case 3: role = "Reporter"; break;
     }
 
     User u = controller->createUser(name, role);
@@ -388,14 +388,14 @@ void IssueTrackerView:: updateUser() {
     std::cout << "what is username" <<std::endl;
     std::cin >> name;
     int num_of_roles = 3;
-    std::cout << "1) Owner\n2) Developer\n3) Maintainer\n" <<
+    std::cout << "1) Owner\n2) Developer\n3) Reporter\n" <<
     "Enter role: ";
 
     int userinput = getvalidInt(num_of_roles);
     switch (userinput) {
         case 1: newrole = "Owner"; break;
         case 2: newrole = "Developer"; break;
-        case 3: newrole = "Maintainer"; break;
+        case 3: newrole = "Reporter"; break;
     }
     controller ->updateUser(name, "role", newrole);
   }

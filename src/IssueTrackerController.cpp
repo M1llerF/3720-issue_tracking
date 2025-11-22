@@ -18,18 +18,20 @@ IssueTrackerController::IssueTrackerController(IssueRepository* repository)
     : repo(repository) {}
 
 Issue IssueTrackerController::createIssue(const std::string& title,
-    const std::string& desc, const std::string& author_id) {
-    if (title.empty() || author_id.empty()) {
-        return Issue();
+    const std::string& desc, const User& user ) {
+    if (title.empty() || user.getName() == "") {
+        User invalidUser("","");
+
+        return Issue(-1,invalidUser, "" , currentTimeMillis());
     }
 
     // 1. Create the Issue (no description yet)
-    Issue newIssue(0, author_id, title, currentTimeMillis());
+    Issue newIssue(0, user, title, currentTimeMillis());
     Issue savedIssue = repo->saveIssue(newIssue);
 
     // 2. Create the first Comment = Description
     if (!desc.empty()) {
-        Comment descComment(0, author_id, desc, 0);
+        Comment descComment(0, user.getName(), desc, 0);
         Comment savedComment = repo->saveComment(savedIssue.getId(),
         descComment);
 
@@ -48,12 +50,12 @@ Issue IssueTrackerController::getIssue(const int issueId) {
 
 //Updates the a certian issue and sends updated value to view
 bool IssueTrackerController::updateIssueField(int id, const std::string& field,
-    const std::string& value) {
+    const std::string& value, User user) {
     try {
         Issue issue = repo->getIssue(id);
 
         if (field == "title") {
-            issue.setTitle(value);
+            issue.setTitle(value, user);
             repo->saveIssue(issue);
             return true;
 
@@ -64,7 +66,7 @@ bool IssueTrackerController::updateIssueField(int id, const std::string& field,
 
             if (!descComment) {
                 // No description comment yet, so create one
-                Comment newDesc(0, issue.getAuthorId(), value, 0);
+                Comment newDesc(0, user.getName(), value, 0);
                 Comment savedDesc =
                     repo->saveComment(issue.getId(), newDesc);
                 issue.setDescriptionCommentId(savedDesc.getId());
@@ -89,11 +91,11 @@ bool IssueTrackerController::updateIssueField(int id, const std::string& field,
 
 //Assigns a created user to a specific username
 bool IssueTrackerController::assignUserToIssue(int issueId,
-    const std::string& user_name) {
+    const User& user) {
     try {
-        repo->getUser(user_name);  // ensure user exists
+        repo->getUser(user.getName());  // ensure user exists
         Issue issue = repo->getIssue(issueId);
-        issue.assignTo(user_name);  // must exist in Issue.hpp
+        issue.assignTo(user.getName(), user);  // must exist in Issue.hpp
         repo->saveIssue(issue);
         return true;
     } catch (const std::out_of_range&) {
@@ -102,10 +104,10 @@ bool IssueTrackerController::assignUserToIssue(int issueId,
 }
 
 //unassigns issue from a user and returns to view
-bool IssueTrackerController::unassignUserFromIssue(int issueId) {
+bool IssueTrackerController::unassignUserFromIssue(int issueId, User user) {
     try {
         Issue issue = repo->getIssue(issueId);
-        issue.unassign();  // must exist in Issue.hpp
+        issue.unassign(user);  // must exist in Issue.hpp
         repo->saveIssue(issue);
         return true;
     } catch (const std::out_of_range&) {
@@ -172,7 +174,7 @@ bool IssueTrackerController::updateComment(int issueId,
 
 //deletes comments by issue id and what comment ids
 //are in the issue
-bool IssueTrackerController::deleteComment(int issueId, int commentId) {
+bool IssueTrackerController::deleteComment(int issueId, int commentId, User user) {
     try {
         repo->getComment(issueId, commentId);
 
@@ -180,7 +182,7 @@ bool IssueTrackerController::deleteComment(int issueId, int commentId) {
 
         if (deleted) {
             Issue issue = repo->getIssue(issueId);
-            issue.removeComment(commentId);
+            issue.removeComment(commentId,user);
             repo->saveIssue(issue);
             return true;
         }

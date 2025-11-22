@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 #include "Comment.hpp"
+#include "User.hpp"
 
 /**
  * @brief Domain model for an issue.
@@ -29,7 +30,9 @@ class Issue {
  private:
   // Core fields
   int id_{0};              ///< 0 => new (not yet persisted)
-  std::string author_id_;  ///< non-empty creator user id
+
+  User user;
+  //std::string author_id_;  ///< non-empty creator user id
   std::string title_;      ///< non-empty short summary
 
   // Relationships / metadata
@@ -55,7 +58,7 @@ class Issue {
    * @throws std::invalid_argument on bad inputs
    */
   Issue(int id,
-        std::string author_id,
+        User user,
         std::string title,
         TimePoint created_at = 0);
 
@@ -87,7 +90,7 @@ class Issue {
    * @brief Get creator user id.
    * @return non-empty author id.
    */
-  const std::string& getAuthorId() const noexcept { return author_id_; }
+  const User& getAuthorId(User User) const noexcept { return user; }
 
   /**
    * @brief Get title.
@@ -152,7 +155,7 @@ class Issue {
    * @param new_title  non-empty
    * @throws std::invalid_argument if empty
    */
-  void setTitle(std::string new_title);
+  void setTitle(std::string new_title, User user);
 
   /**
    * @brief Link description to a comment id and ensure it is tracked
@@ -166,10 +169,20 @@ class Issue {
    * @brief Assign the issue to a user id (empty clears).
    * @param user_id user id (empty allowed to clear)
    */
-  void assignTo(std::string user_id) { assigned_to_ = std::move(user_id); }
+  void assignTo(std::string user_id, User user) { 
+    if(user.canEditIssues(user.getRole())){
+      return;
+    }
+    assigned_to_ = std::move(user_id); 
+  }
 
   /// @brief Clear the assignee.
-  void unassign() { assigned_to_.clear(); }
+  void unassign(User user) { 
+    if(user.canEditIssues(user.getRole())){
+      return;
+    }
+    assigned_to_.clear(); 
+  }
 
   /**
    * @brief Add a comment id to comment_ids_ (de-duplicated).
@@ -183,7 +196,7 @@ class Issue {
    * @param comment_id id to remove
    * @return true if removed; false if not present
    */
-  bool removeComment(int comment_id);
+  bool removeComment(int comment_id, User user);
 
   // -------- full Comment object API --------
 
@@ -223,7 +236,7 @@ class Issue {
    * @param id comment id
    * @return true if removed from either store; false if not found
    */
-  bool removeCommentById(int id);
+  bool removeCommentById(int id, User user);
 
   /**
    * @brief Getter method for time of creation sets it to a string

@@ -15,3 +15,17 @@ void User::setName(const std::string &newname) {
 void User::setRole(const std::string &newrole) {
     role = newrole;
 }
+
+bool canEditIssues(std::string role){
+    if(role == "Owner" || role =="Devoloper"){
+        return true;
+    }
+    return false;
+}
+
+bool canEditUsers(std::string role){
+    if(role == "Owner"){
+        return true;
+    }
+    return false;
+}

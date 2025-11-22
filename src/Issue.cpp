@@ -5,18 +5,15 @@
 // ---------------------------
 
 Issue::Issue(int id,
-             std::string author_id,
+             User user,
              std::string title,
              TimePoint created_at)
     : id_{id},
-      author_id_{std::move(author_id)},
+      user{std::move(user)},
       title_{std::move(title)},
       created_at_{created_at} {
   if (id_ < 0) {
     throw std::invalid_argument("id must be >= 0");
-  }
-  if (author_id_.empty()) {
-    throw std::invalid_argument("authorId must not be empty");
   }
   if (title_.empty()) {
     throw std::invalid_argument("title must not be empty");
@@ -41,7 +38,10 @@ void Issue::setIdForPersistence(int new_id) {
 // mutators / rules
 // ---------------------------
 
-void Issue::setTitle(std::string new_title) {
+void Issue::setTitle(std::string new_title, User user) {
+  if(!user.canEditIssues(user.getRole())){
+    return;
+  }
   if (new_title.empty()) {
     throw std::invalid_argument("title must not be empty");
   }
@@ -49,6 +49,9 @@ void Issue::setTitle(std::string new_title) {
 }
 
 void Issue::addComment(int comment_id) {
+  if(!user.canEditIssues(user.getRole())){
+    return;
+  }
   if (comment_id < 0) {
     throw std::invalid_argument("comment_id must be >= 0");
   }
@@ -59,7 +62,10 @@ void Issue::addComment(int comment_id) {
   }
 }
 
-bool Issue::removeComment(int comment_id) {
+bool Issue::removeComment(int comment_id, User user) {
+  if(!user.canEditIssues(user.getRole())){
+    return false;
+  }
   auto it =
       std::find(comment_ids_.begin(), comment_ids_.end(), comment_id);
   if (it == comment_ids_.end()) {
@@ -156,7 +162,10 @@ Comment* Issue::findCommentById(int id) noexcept {
   return (it == comments_.end()) ? nullptr : &(*it);
 }
 
-bool Issue::removeCommentById(int id) {
+bool Issue::removeCommentById(int id, User user) {
+  if(!user.canEditIssues(user.getRole())){
+    return false;
+  }
   auto it = std::find_if(
       comments_.begin(),
       comments_.end(),
@@ -168,5 +177,5 @@ bool Issue::removeCommentById(int id) {
   }
 
   // also removes id and clears description if needed
-  return removeComment(id);
+  return removeComment(id, user);
 }

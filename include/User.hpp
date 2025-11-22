@@ -52,6 +52,11 @@ class User {
      * @param newrole The new role to assign to the user
      */
     void setRole(const std::string &newrole);
+
+    bool canEditIssues(std::string role);
+
+    bool canEditUsers(std::string role);
+
 };
 
 #endif
