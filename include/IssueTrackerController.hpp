@@ -220,7 +220,12 @@ class IssueTrackerController {
   /**
    * @brief Delete a tag definition (removes from all issues)
    */
-  bool deleteTagDefinition(const std::string& tag);
+  bool deleteTagDefinition(int tagId);
+
+  /**
+   * @brief Update a tag definition (name and/or color)
+   */
+  bool updateTagDefinition(int tagId, const Tag& tag);
 
   /**
    * @brief Gets all users in the system

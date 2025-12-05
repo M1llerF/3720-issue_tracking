@@ -1,5 +1,8 @@
 #include "Issue.hpp"
 
+#include <cctype>
+#include <functional>
+
 // ---------------------------
 // ctors / validation
 // ---------------------------
@@ -199,33 +202,78 @@ bool Issue::addTag(const Tag& tag) {
     throw std::invalid_argument("tag name must not be empty");
   }
 
-  auto it = tags_.find(tag.getName());
+  int key =
+      tag.getId() >= 0 ? tag.getId()
+                       : static_cast<int>(std::hash<std::string>{}(tag.getName()));
+
+  auto it = tags_.find(key);
   if (it == tags_.end()) {
-    tags_.emplace(tag.getName(), tag.getColor());
+    Tag stored = tag;
+    stored.setId(key);
+    tags_.emplace(key, stored);
     return true;  // brand new tag
   }
 
-  if (it->second == tag.getColor()) {
+  bool changed = false;
+  if (it->second.getName() != tag.getName()) {
+    it->second.setName(tag.getName());
+    changed = true;
+  }
+  if (it->second.getColor() != tag.getColor()) {
+    it->second.setColor(tag.getColor());
+    changed = true;
+  }
+
+  if (!changed) {
     return false;  // no change
   }
 
-  it->second = tag.getColor();
-  return true;  // updated color
+  return true;  // updated fields
 }
 
 bool Issue::removeTag(const std::string& tagName) {
-  return tags_.erase(tagName) > 0;
+  if (tagName.empty()) {
+    return false;
+  }
+  auto lowerEq = [](const std::string& a, const std::string& b) {
+    if (a.size() != b.size()) {
+      return false;
+    }
+    for (size_t i = 0; i < a.size(); ++i) {
+      if (std::tolower(static_cast<unsigned char>(a[i]))
+          != std::tolower(static_cast<unsigned char>(b[i]))) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  for (auto it = tags_.begin(); it != tags_.end(); ++it) {
+    if (lowerEq(it->second.getName(), tagName)) {
+      tags_.erase(it);
+      return true;
+    }
+  }
+  return false;
 }
 
 bool Issue::hasTag(const std::string& tagName) const {
-  return tags_.find(tagName) != tags_.end();
+  if (tagName.empty()) {
+    return false;
+  }
+  for (const auto& [_, tag] : tags_) {
+    if (tag.getName() == tagName) {
+      return true;
+    }
+  }
+  return false;
 }
 
 std::vector<Tag> Issue::getTags() const {
   std::vector<Tag> result;
   result.reserve(tags_.size());
-  for (const auto& [name, color] : tags_) {
-    result.emplace_back(name, color);
+  for (const auto& [_, tag] : tags_) {
+    result.push_back(tag);
   }
   return result;
 }

@@ -1,3 +1,5 @@
+import { tagStore } from "./store.js";
+
 const DEFAULT_API_BASE = "http://localhost:8600";
 let activeDatabaseName;
 
@@ -67,6 +69,7 @@ const normalizeStatusValue = (value) => {
 
 const mapTags = (tags) =>
   (tags || []).map((t) => ({
+    id: t.id,
     label: t.tag || t.label || "Tag",
     color: t.color || "#49a3d8"
   }));
@@ -218,6 +221,7 @@ export const fetchIssueTags = async (issueId) => {
   const path = `/issues/${id}/tags`;
   const res = await fetch(`${apiBase()}${path}`);
   const json = await handleResponse(res, path);
+  tagStore.setDefinitions(json);
   return mapTags(json);
 };
 
@@ -225,6 +229,7 @@ export const fetchAllTags = async () => {
   const path = "/tags";
   const res = await fetch(`${apiBase()}${path}`);
   const json = await handleResponse(res, path);
+  tagStore.setDefinitions(json);
   return mapTags(json);
 };
 
@@ -259,7 +264,46 @@ export const addTagToIssue = async (issueId, tagInput = {}) => {
     throw new Error(`Request failed for ${path}: ${res.status} ${text}`);
   }
   // Return the latest tags list to keep UI in sync.
-  return fetchIssueTags(id);
+  const tags = await fetchIssueTags(id);
+  tagStore.setDefinitions(tags);
+  return tags;
+};
+
+export const updateTagDefinition = async (tagId, updates = {}) => {
+  if (!tagId) throw new Error("Tag id is required.");
+  const payload = {};
+  if (updates.name || updates.tag) {
+    payload.tag = updates.name || updates.tag;
+  }
+  if (updates.color !== undefined) {
+    payload.color = updates.color;
+  }
+  if (!Object.keys(payload).length) {
+    throw new Error("Provide a tag name or color to update.");
+  }
+
+  const path = `/tags/${encodeURIComponent(tagId)}`;
+  const res = await fetch(`${apiBase()}${path}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const json = await handleResponse(res, path);
+  const mapped = mapTags([json])[0];
+  tagStore.upsertDefinition(mapped);
+  return mapped;
+};
+
+export const deleteTagDefinition = async (tagId) => {
+  if (!tagId) throw new Error("Tag id is required to delete.");
+  const path = `/tags/${encodeURIComponent(tagId)}`;
+  const res = await fetch(`${apiBase()}${path}`, { method: "DELETE" });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Request failed for ${path}: ${res.status} ${text}`);
+  }
+  tagStore.removeDefinition(tagId);
+  return true;
 };
 
 export const removeTagFromIssue = async (issueId, tagInput) => {
@@ -524,5 +568,7 @@ export const apiClient = {
   fetchIssueTags,
   fetchAllTags,
   addTagToIssue,
+  deleteTagDefinition,
+  updateTagDefinition,
   removeTagFromIssue
 };

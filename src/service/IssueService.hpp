@@ -114,8 +114,11 @@ class IssueService {
   std::vector<Tag> listAllTags() {
     return controller_.listAllTags();
   }
-  bool deleteTagDefinition(const std::string& tag) {
-    return controller_.deleteTagDefinition(tag);
+  bool deleteTagDefinition(int tagId) {
+    return controller_.deleteTagDefinition(tagId);
+  }
+  bool updateTagDefinition(int tagId, const Tag& tag) {
+    return controller_.updateTagDefinition(tagId, tag);
   }
   std::vector<Issue> findIssuesByTag(const std::string& tag) {
     return controller_.findIssuesByTag(tag);

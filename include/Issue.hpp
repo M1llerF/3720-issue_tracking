@@ -44,7 +44,7 @@ class Issue{
   std::vector<Comment> comments_; ///< stored Comment objects
 
   TimePoint created_at_{0}; ///< creation time; 0 => unknown
-  std::map<std::string, std::string> tags_;  ///< name -> color
+  std::map<int, Tag> tags_;  ///< tag id -> Tag
 
  public:
   /// @brief Default construct (id==0, empty fields).
@@ -287,9 +287,9 @@ class Issue{
 
   /**
    * @brief Add or update a tag on the issue.
-   * @param tag Tag with name (required) and color.
+   * @param tag Tag with id (required), name (required), and color.
    * @return true if added or updated, false otherwise.
-   * @throws std::invalid_argument if name is empty
+   * @throws std::invalid_argument if name is empty or id < 0
    */
   bool addTag(const Tag &tag);
 

@@ -11,6 +11,7 @@ import {
   tagEditorFormTemplate
 } from "./templates.js";
 import { patchIssueFields, fetchUsers, createIssue, mapIssue, apiClient } from "./api.js";
+import { tagStore } from "./store.js";
 
 const STATUS_OPTIONS = ["To Be Done", "In Progress", "Done"];
 
@@ -53,9 +54,17 @@ const normalizeTagName = (tag) =>
 
 const normalizeTags = (tags) =>
   (Array.isArray(tags) ? tags : []).map((t) => ({
+    id: t.id,
     label: normalizeTagName(t) || "Tag",
     color: (t && t.color) || defaultTagColor
   }));
+
+const tagKey = (tag) => {
+  if (tag && tag.id !== undefined && tag.id !== null) {
+    return `id:${tag.id}`;
+  }
+  return `name:${normalizeTagName(tag).toLowerCase()}`;
+};
 
 const updateTagsPill = (modal, tags = []) => {
   const pill = modal.querySelector('[data-role="tags-pill"]');
@@ -573,12 +582,10 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
     const closeBtn = manager.querySelector('[data-role="tag-manager-close"]');
     const createTrigger = manager.querySelector('[data-role="open-tag-create"]');
     const createHost = manager.querySelector('[data-role="tag-create-host"]');
-    let selectedName = "";
+    let selectedKey = "";
     let activeForm = null;
     let activeMode = null;
-    let assignedSet = new Set(
-      normalizeTags(workingIssue.tags).map((t) => normalizeTagName(t).toLowerCase())
-    );
+    let assignedSet = new Set(normalizeTags(workingIssue.tags).map((t) => tagKey(t)));
     let availableTags = [];
 
     if (createTrigger) {
@@ -591,7 +598,7 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
       }
       activeForm = null;
       activeMode = null;
-      selectedName = "";
+      selectedKey = "";
       listEl?.querySelectorAll(".tag-manager__row").forEach((row) =>
         row.classList.remove("is-selected")
       );
@@ -610,12 +617,12 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
     const seedDefinitions = (defs = []) => {
       const normalizedDefs = normalizeTags(defs);
       normalizedDefs.forEach((tag) => {
-        const nameKey = normalizeTagName(tag).toLowerCase();
+        const key = tagKey(tag);
         const existingIdx = availableTags.findIndex(
-          (t) => normalizeTagName(t).toLowerCase() === nameKey
+          (t) => tagKey(t) === key
         );
         const assigned =
-          assignedSet.has(nameKey) ||
+          assignedSet.has(key) ||
           (existingIdx >= 0 && availableTags[existingIdx].assigned);
         const next = { ...tag, assigned };
         if (existingIdx >= 0) {
@@ -628,18 +635,19 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
 
     const applyServerTags = (latest = []) => {
       const normalized = normalizeTags(latest);
-      assignedSet = new Set(normalized.map((t) => normalizeTagName(t).toLowerCase()));
+      assignedSet = new Set(normalized.map((t) => tagKey(t)));
       // ensure we include any new definitions from server
       seedDefinitions(normalized);
+      tagStore.setDefinitions(normalized);
       // update assigned flags across existing definitions
       availableTags = availableTags.map((t) => {
-        const nameKey = normalizeTagName(t).toLowerCase();
-        return { ...t, assigned: assignedSet.has(nameKey) };
+        const key = tagKey(t);
+        return { ...t, assigned: assignedSet.has(key) };
       });
       syncFromAvailable();
     };
 
-    const handleFormSubmit = async (evt, nameInput, colorInput) => {
+    const handleFormSubmit = async (evt, nameInput, colorInput, originalTag = null) => {
       evt.preventDefault();
       const tagName = (nameInput?.value || "").trim();
       const color = colorInput?.value || "";
@@ -648,13 +656,20 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
         nameInput?.focus();
         return;
       }
+      const tagId = originalTag && originalTag.id !== undefined ? originalTag.id : null;
 
       try {
         setStatus(modal, "Saving tag...");
-        const updatedTags = await apiClient.addTagToIssue(workingIssue.rawId, {
-          tag: tagName,
-          color
-        });
+        let updatedTags;
+        if (activeMode === "edit" && tagId) {
+          await apiClient.updateTagDefinition(tagId, { tag: tagName, color });
+          updatedTags = await apiClient.fetchIssueTags(workingIssue.rawId);
+        } else {
+          updatedTags = await apiClient.addTagToIssue(workingIssue.rawId, {
+            tag: tagName,
+            color
+          });
+        }
         applyServerTags(updatedTags);
         renderList(searchInput?.value || "");
         destroyForm();
@@ -673,13 +688,14 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
       const tagColorInput = form.querySelector('[data-field="tag-color"]');
       const cancelBtn = form.querySelector('[data-role="cancel-tag-create"]');
       const normalized = tag ? normalizeTags([tag])[0] : { label: "", color: defaultTagColor };
+      const initialTag = tag ? { ...normalized, id: tag.id } : null;
       if (tagNameInput) {
         tagNameInput.value = normalized.label || "";
       }
       if (tagColorInput) {
         tagColorInput.value = normalized.color || defaultTagColor;
       }
-      selectedName = normalized.label || "";
+      selectedKey = tag ? tagKey(tag) : "";
       const target = anchor || createHost;
       if (target) {
         if (target.dataset && target.dataset.role === "tag-create-host") {
@@ -698,7 +714,7 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
         destroyForm();
       });
       form.addEventListener("submit", (evt) => {
-        void handleFormSubmit(evt, tagNameInput, tagColorInput);
+        void handleFormSubmit(evt, tagNameInput, tagColorInput, initialTag);
       });
     };
 
@@ -709,19 +725,38 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
         setStatus(modal, `Removing ${name}...`);
         await apiClient.removeTagFromIssue(workingIssue.rawId, name);
         availableTags = availableTags.map((t) =>
-          normalizeTagName(t).toLowerCase() === name.toLowerCase()
+          tagKey(t) === tagKey(tag)
             ? { ...t, assigned: false }
             : t
         );
-        if (activeForm && selectedName && selectedName.toLowerCase() === name.toLowerCase()) {
-          destroyForm();
-        }
         const latest = await apiClient.fetchIssueTags(workingIssue.rawId);
         applyServerTags(latest);
         renderList(searchInput?.value || "");
         setStatus(modal, `Removed ${name}.`);
       } catch (err) {
         setStatus(modal, err.message || "Failed to remove tag.", true);
+      }
+    };
+
+    const handleDeleteDefinition = async (tag) => {
+      const id = tag?.id;
+      const name = normalizeTagName(tag) || "tag";
+      if (!id) {
+        setStatus(modal, "Cannot delete tag without an id.", true);
+        return;
+      }
+      try {
+        setStatus(modal, `Deleting ${name}...`);
+        await apiClient.deleteTagDefinition(id);
+        availableTags = availableTags.filter((t) => tagKey(t) !== tagKey(tag));
+        assignedSet.delete(tagKey(tag));
+        tagStore.removeDefinition(id);
+        const latest = await apiClient.fetchIssueTags(workingIssue.rawId);
+        applyServerTags(latest);
+        renderList(searchInput?.value || "");
+        setStatus(modal, `Deleted ${name}.`);
+      } catch (err) {
+        setStatus(modal, err.message || "Failed to delete tag.", true);
       }
     };
 
@@ -760,7 +795,7 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
           if (evt.target && evt.target.closest(".tag-manager__chip")) {
             return;
           }
-          selectedName = normalizedName;
+          selectedKey = tagKey(tag);
           listEl.querySelectorAll(".tag-manager__row").forEach((r) =>
             r.classList.remove("is-selected")
           );
@@ -774,7 +809,7 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
         chip?.addEventListener("click", (evt) => {
           evt.preventDefault();
           evt.stopPropagation();
-          selectedName = normalizedName;
+          selectedKey = tagKey(tag);
           listEl.querySelectorAll(".tag-manager__row").forEach((r) =>
             r.classList.remove("is-selected")
           );
@@ -783,7 +818,7 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
         });
         deleteBtn?.addEventListener("click", (evt) => {
           evt.stopPropagation();
-          void handleRemove(tag);
+          void handleDeleteDefinition(tag);
         });
         listEl.appendChild(row);
       });

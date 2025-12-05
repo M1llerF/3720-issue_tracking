@@ -384,11 +384,22 @@ std::vector<Tag> IssueTrackerController::listAllTags() {
   return repo->listAllTags();
 }
 
-bool IssueTrackerController::deleteTagDefinition(const std::string& tag) {
-  if (tag.empty()) {
+bool IssueTrackerController::deleteTagDefinition(int tagId) {
+  if (tagId <= 0) {
     return false;
   }
-  return repo->deleteTag(tag);
+  return repo->deleteTag(tagId);
+}
+
+bool IssueTrackerController::updateTagDefinition(int tagId, const Tag& tag) {
+  if (tagId <= 0) {
+    return false;
+  }
+  try {
+    return repo->updateTagDefinition(tagId, tag);
+  } catch (...) {
+    return false;
+  }
 }
 
 //lists all the users created

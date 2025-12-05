@@ -164,7 +164,7 @@ export const tagManagerRowTemplate = (tag) => {
     <div class="tag-manager__row">
       <span class="tag-manager__chip"></span>
       <span class="tag-manager__name"></span>
-      <button type="button" class="tag-manager__delete">Remove</button>
+      <button type="button" class="tag-manager__delete">Delete</button>
     </div>
   `);
   const chip = el.querySelector(".tag-manager__chip");

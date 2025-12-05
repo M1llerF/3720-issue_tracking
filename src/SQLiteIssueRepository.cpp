@@ -1,5 +1,6 @@
 #include "SQLiteIssueRepository.hpp"
 
+#include <cctype>
 #include <chrono>
 #include <ctime>
 #include <functional>
@@ -33,6 +34,8 @@ class SqliteStmt {
  private:
   sqlite3_stmt* stmt_;
 };
+
+std::string columnText(sqlite3_stmt* stmt, int index);
 
 std::string columnText(sqlite3_stmt* stmt, int index) {
   const unsigned char* text = sqlite3_column_text(stmt, index);
@@ -74,6 +77,39 @@ class SqliteTxn {
   sqlite3* db_;
   bool active_;
 };
+
+int ensureTagId(sqlite3* db, const Tag& tag) {
+  if (tag.getName().empty()) {
+    throw std::invalid_argument("tag name must not be empty");
+  }
+
+  SqliteStmt findStmt(
+      db,
+      "SELECT id, color FROM tags WHERE LOWER(tag) = LOWER(?) LIMIT 1;");
+  sqlite3_bind_text(findStmt.get(), 1, tag.getName().c_str(), -1, SQLITE_TRANSIENT);
+  int rc = sqlite3_step(findStmt.get());
+  if (rc == SQLITE_ROW) {
+    int id = sqlite3_column_int(findStmt.get(), 0);
+    std::string currentColor = columnText(findStmt.get(), 1);
+    if (!tag.getColor().empty() && tag.getColor() != currentColor) {
+      SqliteStmt updateStmt(
+          db,
+          "UPDATE tags SET color = ? WHERE id = ?;");
+      sqlite3_bind_text(updateStmt.get(), 1, tag.getColor().c_str(), -1, SQLITE_TRANSIENT);
+      sqlite3_bind_int(updateStmt.get(), 2, id);
+      sqlite3_step(updateStmt.get());
+    }
+    return id;
+  }
+
+  SqliteStmt insertStmt(
+      db,
+      "INSERT INTO tags (tag, color) VALUES (?, ?);");
+  sqlite3_bind_text(insertStmt.get(), 1, tag.getName().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(insertStmt.get(), 2, tag.getColor().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_step(insertStmt.get());
+  return static_cast<int>(sqlite3_last_insert_rowid(db));
+}
 }  // namespace
 
 SQLiteIssueRepository::SQLiteIssueRepository(
@@ -125,7 +161,8 @@ void SQLiteIssueRepository::initializeSchema() {
       "FOREIGN KEY(issue_id) REFERENCES issues(id) ON DELETE CASCADE);",
 
       "CREATE TABLE IF NOT EXISTS tags ("
-      "tag TEXT PRIMARY KEY,"
+      "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+      "tag TEXT UNIQUE NOT NULL,"
       "color TEXT);",
 
       "CREATE TABLE IF NOT EXISTS users ("
@@ -134,10 +171,10 @@ void SQLiteIssueRepository::initializeSchema() {
 
       "CREATE TABLE IF NOT EXISTS issue_tags ("
       "issue_id INTEGER NOT NULL,"
-      "tag TEXT NOT NULL,"
-      "color TEXT,"
-      "PRIMARY KEY(issue_id, tag),"
-      "FOREIGN KEY(issue_id) REFERENCES issues(id) ON DELETE CASCADE);",
+      "tag_id INTEGER NOT NULL,"
+      "PRIMARY KEY(issue_id, tag_id),"
+      "FOREIGN KEY(issue_id) REFERENCES issues(id) ON DELETE CASCADE,"
+      "FOREIGN KEY(tag_id) REFERENCES tags(id) ON DELETE CASCADE);",
 
       "CREATE TABLE IF NOT EXISTS milestones ("
       "id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -173,27 +210,6 @@ void SQLiteIssueRepository::initializeSchema() {
     if (msg.find("duplicate column name") == std::string::npos) {
       throw;
     }
-  }
-
-  // Migration for issue_tags color column so tags can store a color value.
-  try {
-    execOrThrow(
-        "ALTER TABLE issue_tags "
-        "ADD COLUMN color TEXT;");
-  } catch (const std::runtime_error& e) {
-    const std::string msg = e.what();
-    if (msg.find("duplicate column name") == std::string::npos) {
-      throw;
-    }
-  }
-
-  // Backfill tags table from existing issue tags (idempotent).
-  try {
-    execOrThrow(
-        "INSERT OR IGNORE INTO tags (tag, color) "
-        "SELECT DISTINCT tag, COALESCE(color, '') FROM issue_tags;");
-  } catch (const std::runtime_error&) {
-    // ignore if issue_tags does not exist yet
   }
 }
 
@@ -367,16 +383,17 @@ Issue SQLiteIssueRepository::getIssue(int issueId) const {
   }
 
   forEachRow(
-      "SELECT it.tag, COALESCE(NULLIF(it.color, ''), t.color) "
+      "SELECT t.id, t.tag, t.color "
       "FROM issue_tags it "
-      "LEFT JOIN tags t ON t.tag = it.tag "
+      "JOIN tags t ON t.id = it.tag_id "
       "WHERE it.issue_id = ?;",
       [issueId](sqlite3_stmt* stmt) { sqlite3_bind_int(stmt, 1, issueId); },
       [&issue](sqlite3_stmt* stmt) {
-        std::string tag = columnText(stmt, 0);
-        std::string color = columnText(stmt, 1);
+        int tagId = sqlite3_column_int(stmt, 0);
+        std::string tag = columnText(stmt, 1);
+        std::string color = columnText(stmt, 2);
         if (!tag.empty()) {
-          issue.addTag(Tag(tag, color));
+          issue.addTag(Tag(tagId, tag, color));
         }
       });
   return issue;
@@ -483,15 +500,12 @@ Issue SQLiteIssueRepository::saveIssue(const Issue& issue) {
 
   // ---- INSERT NEW TAGS ----
   for (const auto& tag : stored.getTags()) {
-    upsertTagDefinition(db_, tag);
+    int tagId = ensureTagId(db_, tag);
     SqliteStmt tagStmt(
         db_,
-        "INSERT INTO issue_tags (issue_id, tag, color) VALUES (?, ?, ?);");
+        "INSERT OR IGNORE INTO issue_tags (issue_id, tag_id) VALUES (?, ?);");
     sqlite3_bind_int(tagStmt.get(), 1, stored.getId());
-    sqlite3_bind_text(tagStmt.get(), 2, tag.getName().c_str(), -1,
-                      SQLITE_TRANSIENT);
-    sqlite3_bind_text(tagStmt.get(), 3, tag.getColor().c_str(), -1,
-                      SQLITE_TRANSIENT);
+    sqlite3_bind_int(tagStmt.get(), 2, tagId);
     sqlite3_step(tagStmt.get());
   }
 
@@ -535,32 +549,64 @@ std::vector<Issue> SQLiteIssueRepository::findIssues(
 std::vector<Tag> SQLiteIssueRepository::listAllTags() const {
   std::vector<Tag> tags;
   forEachRow(
-      "SELECT tag, color FROM tags ORDER BY tag ASC;",
+      "SELECT id, tag, color FROM tags ORDER BY tag ASC;",
       nullptr,
       [&tags](sqlite3_stmt* stmt) {
-        tags.emplace_back(columnText(stmt, 0), columnText(stmt, 1));
+        tags.emplace_back(
+            sqlite3_column_int(stmt, 0),
+            columnText(stmt, 1),
+            columnText(stmt, 2));
       });
   return tags;
 }
 
-bool SQLiteIssueRepository::deleteTag(const std::string& tag) {
-  if (tag.empty()) {
+bool SQLiteIssueRepository::deleteTag(int tagId) {
+  if (tagId <= 0) {
     return false;
   }
 
-  {
-    SqliteStmt stmt(
-        db_, "DELETE FROM issue_tags WHERE LOWER(tag) = LOWER(?);");
-    sqlite3_bind_text(stmt.get(), 1, tag.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_step(stmt.get());
-  }
+  SqliteStmt deleteLinks(
+      db_, "DELETE FROM issue_tags WHERE tag_id = ?;");
+  sqlite3_bind_int(deleteLinks.get(), 1, tagId);
+  sqlite3_step(deleteLinks.get());
 
-  SqliteStmt stmt(db_, "DELETE FROM tags WHERE LOWER(tag) = LOWER(?);");
-  sqlite3_bind_text(stmt.get(), 1, tag.c_str(), -1, SQLITE_TRANSIENT);
+  SqliteStmt stmt(db_, "DELETE FROM tags WHERE id = ?;");
+  sqlite3_bind_int(stmt.get(), 1, tagId);
   if (sqlite3_step(stmt.get()) != SQLITE_DONE) {
     throw std::runtime_error("Failed to delete tag definition");
   }
   return sqlite3_changes(db_) > 0;
+}
+
+bool SQLiteIssueRepository::updateTagDefinition(int tagId, const Tag& tag) {
+  if (tagId <= 0) {
+    return false;
+  }
+
+  SqliteStmt findStmt(
+      db_,
+      "SELECT tag, color FROM tags WHERE id = ? LIMIT 1;");
+  sqlite3_bind_int(findStmt.get(), 1, tagId);
+  if (sqlite3_step(findStmt.get()) != SQLITE_ROW) {
+    return false;
+  }
+  std::string currentName = columnText(findStmt.get(), 0);
+  std::string currentColor = columnText(findStmt.get(), 1);
+
+  const std::string& nextName = tag.getName().empty() ? currentName : tag.getName();
+  const std::string& nextColor = tag.getColor().empty() ? currentColor : tag.getColor();
+
+  SqliteStmt updateStmt(
+      db_,
+      "UPDATE tags SET tag = ?, color = ? WHERE id = ?;");
+  sqlite3_bind_text(updateStmt.get(), 1, nextName.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(updateStmt.get(), 2, nextColor.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(updateStmt.get(), 3, tagId);
+  int rc = sqlite3_step(updateStmt.get());
+  if (rc != SQLITE_DONE) {
+    throw std::runtime_error("Failed to update tag");
+  }
+  return true;
 }
 
 // --- Interface overrides that your controller uses ---
@@ -591,42 +637,27 @@ bool SQLiteIssueRepository::addTagToIssue(
     return false;
   }
 
-  upsertTagDefinition(db_, tag);
+  int tagId = ensureTagId(db_, tag);
 
   bool alreadyAttached = exists(
       "SELECT 1 FROM issue_tags "
       "WHERE issue_id = ? "
-      "AND LOWER(tag) = LOWER(?) "
+      "AND tag_id = ? "
       "LIMIT 1;",
 
-      [issueId, &tag](sqlite3_stmt* stmt) {
+      [issueId, tagId](sqlite3_stmt* stmt) {
         sqlite3_bind_int(stmt, 1, issueId);
-        sqlite3_bind_text(stmt, 2, tag.getName().c_str(), -1,
-                          SQLITE_TRANSIENT);
+        sqlite3_bind_int(stmt, 2, tagId);
       });
 
   if (alreadyAttached) {
-    SqliteStmt updateStmt(
-        db_,
-        "UPDATE issue_tags "
-        "SET color = COALESCE(NULLIF(?, ''), color) "
-        "WHERE issue_id = ? AND LOWER(tag) = LOWER(?);");
-    sqlite3_bind_text(updateStmt.get(), 1, tag.getColor().c_str(), -1,
-                      SQLITE_TRANSIENT);
-    sqlite3_bind_int(updateStmt.get(), 2, issueId);
-    sqlite3_bind_text(updateStmt.get(), 3, tag.getName().c_str(), -1,
-                      SQLITE_TRANSIENT);
-    sqlite3_step(updateStmt.get());
     return true;
   }
 
   SqliteStmt stmt(
-      db_, "INSERT INTO issue_tags (issue_id, tag, color) VALUES (?, ?, ?);");
+      db_, "INSERT INTO issue_tags (issue_id, tag_id) VALUES (?, ?);");
   sqlite3_bind_int(stmt.get(), 1, issueId);
-  sqlite3_bind_text(stmt.get(), 2, tag.getName().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 3, tag.getColor().c_str(), -1,
-                    SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt.get(), 2, tagId);
   sqlite3_step(stmt.get());
   return true;
 }
@@ -637,15 +668,55 @@ bool SQLiteIssueRepository::removeTagFromIssue(
     return false;
   }
 
+  SqliteStmt findStmt(
+      db_,
+      "SELECT id FROM tags WHERE LOWER(tag) = LOWER(?) LIMIT 1;");
+  sqlite3_bind_text(findStmt.get(), 1, tag.c_str(), -1, SQLITE_TRANSIENT);
+  if (sqlite3_step(findStmt.get()) != SQLITE_ROW) {
+    return false;
+  }
+  int tagId = sqlite3_column_int(findStmt.get(), 0);
+
   SqliteStmt stmt(
       db_,
       "DELETE FROM issue_tags "
       "WHERE issue_id = ? "
-      "AND LOWER(tag) = LOWER(?);");
+      "AND tag_id = ?;");
   sqlite3_bind_int(stmt.get(), 1, issueId);
-  sqlite3_bind_text(stmt.get(), 2, tag.c_str(), -1,
-                    SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt.get(), 2, tagId);
   sqlite3_step(stmt.get());
+  return sqlite3_changes(db_) > 0;
+}
+
+bool SQLiteIssueRepository::updateTagOnIssue(
+    int issueId,
+    const std::string& currentTag,
+    const Tag& updatedTag) {
+  if (!issueExists(issueId) || currentTag.empty() || updatedTag.getName().empty()) {
+    return false;
+  }
+
+  SqliteStmt findStmt(
+      db_,
+      "SELECT id FROM tags WHERE LOWER(tag) = LOWER(?) LIMIT 1;");
+  sqlite3_bind_text(findStmt.get(), 1, currentTag.c_str(), -1, SQLITE_TRANSIENT);
+  if (sqlite3_step(findStmt.get()) != SQLITE_ROW) {
+    return false;
+  }
+  int currentId = sqlite3_column_int(findStmt.get(), 0);
+
+  int targetId = ensureTagId(db_, updatedTag);
+  if (targetId == currentId) {
+    return true;
+  }
+
+  SqliteStmt updateStmt(
+      db_,
+      "UPDATE issue_tags SET tag_id = ? WHERE issue_id = ? AND tag_id = ?;");
+  sqlite3_bind_int(updateStmt.get(), 1, targetId);
+  sqlite3_bind_int(updateStmt.get(), 2, issueId);
+  sqlite3_bind_int(updateStmt.get(), 3, currentId);
+  sqlite3_step(updateStmt.get());
   return sqlite3_changes(db_) > 0;
 }
 

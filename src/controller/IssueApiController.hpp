@@ -135,6 +135,9 @@ class IssueApiController : public oatpp::web::server::api::ApiController {
     auto tags = oatpp::List<oatpp::Object<TagDto>>::createShared();
     for (const auto& t : i.getTags()) {
       auto tagDto = TagDto::createShared();
+      if (t.getId() >= 0) {
+        tagDto->id = t.getId();
+      }
       tagDto->tag = t.getName().c_str();
       tagDto->color = t.getColor().c_str();
       tags->push_back(tagDto);
@@ -739,6 +742,9 @@ class IssueApiController : public oatpp::web::server::api::ApiController {
           oatpp::List<oatpp::Object<TagDto>>::createShared();
       for (const auto& tag : issue.getTags()) {
         auto dto = TagDto::createShared();
+        if (tag.getId() >= 0) {
+          dto->id = tag.getId();
+        }
         dto->tag = tag.getName().c_str();
         dto->color = tag.getColor().c_str();
         list->push_back(dto);
@@ -762,6 +768,9 @@ class IssueApiController : public oatpp::web::server::api::ApiController {
     auto list = oatpp::List<oatpp::Object<TagDto>>::createShared();
     for (const auto& tag : issues().listAllTags()) {
       auto dto = TagDto::createShared();
+      if (tag.getId() >= 0) {
+        dto->id = tag.getId();
+      }
       dto->tag = tag.getName().c_str();
       dto->color = tag.getColor().c_str();
       list->push_back(dto);
@@ -782,18 +791,77 @@ class IssueApiController : public oatpp::web::server::api::ApiController {
                                         "Tag not found");
   }
 
-  ENDPOINT("DELETE", "/tags/{tag}", deleteTagDefinition,
-           PATH(oatpp::String, tag)) {
-    if (!tag || tag->empty()) {
+  ENDPOINT("DELETE", "/tags/{tagId}", deleteTagDefinition,
+           PATH(oatpp::Int32, tagId)) {
+    if (tagId <= 0) {
       return error(Status::CODE_400,
                    "MISSING_TAG",
-                   "Missing tag");
+                   "Missing tag id");
     }
-    bool ok = issues().deleteTagDefinition(asStdString(tag));
+    bool ok = issues().deleteTagDefinition(tagId);
     return ok ? createResponse(Status::CODE_204, "Tag deleted")
               : error(Status::CODE_404,
                       "TAG_NOT_FOUND",
                       "Tag not found");
+  }
+
+  ENDPOINT_INFO(updateTagDefinition) {
+    info->summary = "Update a tag definition";
+    info->addConsumes<Object<TagDto>>("application/json");
+    info->addResponse<Object<TagDto>>(Status::CODE_200,
+                                      "application/json",
+                                      "Updated tag");
+    info->addResponse<Object<ErrorDto>>(Status::CODE_400,
+                                        "application/json",
+                                        "Missing tag id or payload");
+    info->addResponse<Object<ErrorDto>>(Status::CODE_404,
+                                        "application/json",
+                                        "Tag not found");
+  }
+
+  ENDPOINT("PATCH", "/tags/{tagId}", updateTagDefinition,
+           PATH(oatpp::Int32, tagId),
+           BODY_DTO(oatpp::Object<TagDto>, body)) {
+    if (tagId <= 0 || !body) {
+      return error(Status::CODE_400,
+                   "INVALID_TAG",
+                   "Missing tag id or payload");
+    }
+
+    std::string name = body->tag ? asStdString(body->tag) : "";
+    std::string color = body->color ? asStdString(body->color) : "";
+
+    if (name.empty() && color.empty()) {
+      return error(Status::CODE_400,
+                   "INVALID_TAG",
+                   "Provide a new name or color");
+    }
+
+    bool ok = issues().updateTagDefinition(
+        tagId, Tag(name, color));
+    if (!ok) {
+      return error(Status::CODE_404,
+                   "TAG_NOT_FOUND",
+                   "Tag not found");
+    }
+
+    auto list = issues().listAllTags();
+    auto it = std::find_if(
+        list.begin(), list.end(),
+        [tagId](const Tag& t) { return t.getId() == tagId; });
+    if (it == list.end()) {
+      return error(Status::CODE_404,
+                   "TAG_NOT_FOUND",
+                   "Tag not found");
+    }
+
+    auto dto = TagDto::createShared();
+    if (it->getId() >= 0) {
+      dto->id = it->getId();
+    }
+    dto->tag = it->getName().c_str();
+    dto->color = it->getColor().c_str();
+    return createDtoResponse(Status::CODE_200, dto);
   }
 
   ENDPOINT_INFO(getIssuesByTag) {

@@ -2,6 +2,7 @@ import { getIssues } from "./data.js";
 import { renderIssues } from "./issue.js";
 import { createModal } from "./modal.js";
 import { apiClient, fetchComments } from "./api.js";
+import { tagStore, issueStore } from "./store.js";
 
 const issuesListEl = document.getElementById("issues-list");
 const unassignedBtn = document.getElementById("show-unassigned");
@@ -33,18 +34,12 @@ const modal = createModal({
       normalized.rawId = Number.isNaN(cleanId) ? normalized.id : cleanId;
       normalized.id = normalized.rawId ? `#${normalized.rawId}` : normalized.id;
     }
-    const idx = cachedIssues.findIndex((issue) => issue.rawId === normalized.rawId);
-    if (idx >= 0) {
-      cachedIssues[idx] = { ...cachedIssues[idx], ...normalized };
-    } else {
-      cachedIssues = [{ ...normalized, rawId: normalized.rawId }, ...cachedIssues];
-    }
+    issueStore.upsertIssue({ ...normalized, rawId: normalized.rawId });
     renderFiltered();
   },
   getActiveDatabase: apiClient.getActiveDatabaseName
 });
 
-let cachedIssues = [];
 let activeDatabase = undefined;
 let activeStatusFilter = "all";
 let filterMode = "unassigned"; // unassigned | assigned | all
@@ -78,6 +73,49 @@ const matchesIssueId = (issue, id) => {
   if (issue.rawId === id) return true;
   const clean = `${issue.id || ""}`.replace(/^#/, "");
   return Number(clean) === id;
+};
+
+const getCachedIssues = () => issueStore.getState().issues || [];
+
+const syncIssueTagsFromDefinitions = () => {
+  const defs = tagStore.getState().definitions || [];
+  const byId = new Map();
+  const byName = new Map();
+  defs.forEach((def) => {
+    if (def.id !== null && def.id !== undefined) {
+      byId.set(def.id, def);
+    }
+    if (def.label) {
+      byName.set(def.label.toLowerCase(), def);
+    }
+  });
+
+  let changed = false;
+  const updatedIssues = getCachedIssues().map((issue) => {
+    const tags = (issue.tags || []).map((t) => {
+      const def =
+        t.id !== undefined && t.id !== null
+          ? byId.get(t.id)
+          : byName.get((t.label || t.tag || "").toLowerCase());
+      if (def) {
+        if (t.label !== def.label || t.color !== def.color || t.id !== def.id) {
+          changed = true;
+        }
+        return { ...t, id: def.id, label: def.label, color: def.color };
+      }
+      return t;
+    }).filter((t) => t.id === undefined || t.id === null || byId.has(t.id));
+    if (tags.length !== (issue.tags || []).length) {
+      changed = true;
+    }
+    return { ...issue, tags };
+  });
+  if (changed) {
+    issueStore.setIssues(updatedIssues);
+  }
+  if (changed) {
+    renderFiltered();
+  }
 };
 
 const filterIssuesByText = (issues = [], queryRaw = "") => {
@@ -131,7 +169,7 @@ const statusLabelByKey = (key) => {
   }
 };
 
-const renderAll = (issuesToRender = cachedIssues) => {
+const renderAll = (issuesToRender = getCachedIssues()) => {
   renderIssues({
     container: issuesListEl,
     issues: issuesToRender,
@@ -142,7 +180,7 @@ const renderAll = (issuesToRender = cachedIssues) => {
 };
 
 const updateStatusButtons = () => {
-  const counts = cachedIssues.reduce(
+  const counts = getCachedIssues().reduce(
     (acc, issue) => {
       const statusKey = normalizeStatusValue(issue.status);
       if (statusKey === "todo" || statusKey === "inprogress" || statusKey === "done") {
@@ -165,14 +203,15 @@ const updateStatusButtons = () => {
 };
 
 const renderFiltered = (issuesToRender) => {
-  let baseList = issuesToRender || cachedIssues;
+  let baseList = issuesToRender || getCachedIssues();
   if (!issuesToRender) {
     if (filterMode === "unassigned") {
-      baseList = unassignedCache.length ? unassignedCache : cachedIssues.filter((i) => !i.assignedTo);
+      const cache = getCachedIssues();
+      baseList = unassignedCache.length ? unassignedCache : cache.filter((i) => !i.assignedTo);
     } else if (filterMode === "assigned") {
-      baseList = cachedIssues.filter((i) => i.assignedTo);
+      baseList = getCachedIssues().filter((i) => i.assignedTo);
     } else {
-      baseList = cachedIssues;
+      baseList = getCachedIssues();
     }
   }
 
@@ -189,13 +228,14 @@ const renderFiltered = (issuesToRender) => {
 };
 
 const ensureIssueLoadedById = async (id) => {
-  const existingIdx = cachedIssues.findIndex((issue) => matchesIssueId(issue, id));
-  if (existingIdx >= 0) return cachedIssues[existingIdx];
+  const current = getCachedIssues();
+  const existingIdx = current.findIndex((issue) => matchesIssueId(issue, id));
+  if (existingIdx >= 0) return current[existingIdx];
 
   const issue = await apiClient.fetchIssueById(id, activeDatabase);
-  const updated = [...cachedIssues];
+  const updated = [...current];
   updated.unshift(issue);
-  cachedIssues = updated;
+  issueStore.setIssues(updated);
   return issue;
 };
 
@@ -227,11 +267,11 @@ const handleSearchInput = () => {
 const setAssignToggleLabel = () => {
   if (!unassignedBtn) return;
   if (filterMode === "unassigned") {
-    unassignedBtn.textContent = "Assigned only";
-  } else if (filterMode === "assigned") {
-    unassignedBtn.textContent = "All issues";
-  } else {
     unassignedBtn.textContent = "Unassigned only";
+  } else if (filterMode === "assigned") {
+    unassignedBtn.textContent = "Assigned only";
+  } else {
+    unassignedBtn.textContent = "All issues";
   }
 };
 
@@ -260,18 +300,23 @@ const refreshFromApi = async () => {
   }
   try {
     apiClient.setActiveDatabaseName(activeDatabase);
-    cachedIssues = (await apiClient.fetchIssues()).map((issue) => ({
+    const fetched = (await apiClient.fetchIssues()).map((issue) => ({
       ...issue,
       status: normalizeStatusValue(issue.status || issue.milestone || "")
     }));
+    issueStore.setIssues(fetched);
+    const defsFromIssues = fetched.flatMap((i) => i.tags || []);
+    tagStore.setDefinitions(defsFromIssues);
+    syncIssueTagsFromDefinitions();
     setStatus(
-      `Loaded ${cachedIssues.length} issue(s) from API.${
+      `Loaded ${fetched.length} issue(s) from API.${
         activeDatabase ? " Active DB: " + activeDatabase : ""
       }`
     );
   } catch (err) {
     console.error("Failed to load issues from API, using local data:", err);
-    cachedIssues = getIssues();
+    const fallback = getIssues();
+    issueStore.setIssues(fallback);
     setStatus("API load failed; showing local mock data.", true);
   }
   renderFiltered();
@@ -335,7 +380,7 @@ const handleDelete = async (issue) => {
   }
   try {
     await apiClient.deleteIssue(issue.rawId);
-    cachedIssues = cachedIssues.filter((i) => i.rawId !== issue.rawId);
+    issueStore.removeIssue(issue.rawId);
     renderFiltered();
     setStatus(`Deleted issue #${issue.rawId}.`, false);
   } catch (err) {
@@ -345,3 +390,11 @@ const handleDelete = async (issue) => {
 };
 
 refreshFromApi();
+
+tagStore.subscribe(() => {
+  syncIssueTagsFromDefinitions();
+});
+
+issueStore.subscribe(() => {
+  renderFiltered();
+});
