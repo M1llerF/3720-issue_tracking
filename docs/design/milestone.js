@@ -19,7 +19,10 @@ export const renderMilestones = ({ container, milestones, onOpen, onEdit, onDele
     // Set title
     const titleEl = card.querySelector('[data-role="title"]');
     titleEl.textContent = `${milestone.name} (${milestone.id})`;
-    titleEl.addEventListener("click", () => onOpen(milestone));
+    titleEl.addEventListener("click", (evt) => {
+      evt.stopPropagation(); // prevent card click
+      onOpen && onOpen(milestone);
+    });
 
     // Set description
     card.querySelector('[data-field="description"]').textContent = milestone.description || "";
@@ -29,7 +32,7 @@ export const renderMilestones = ({ container, milestones, onOpen, onEdit, onDele
     card.querySelector('[data-field="endDate"]').textContent = milestone.endDate || "";
 
     // Set issues count
-    card.querySelector('[data-field="issuesCount"]').textContent = 
+    card.querySelector('[data-field="issuesCount"]').textContent =
       milestone.issues ? `Issues: ${milestone.issues.length}` : "Issues: 0";
 
     // Actions
@@ -49,10 +52,10 @@ export const renderMilestones = ({ container, milestones, onOpen, onEdit, onDele
     });
     actionsWrap.appendChild(deleteBtn);
 
-    // Open detail when clicking anywhere on the card except buttons.
+    // Open detail when clicking anywhere on the card except buttons
     card.addEventListener("click", (evt) => {
-      if (evt.target.tagName === "BUTTON") return;
-      onOpen(milestone);
+      if (evt.target.closest("button")) return; // ignore any button clicks
+      onOpen && onOpen(milestone);
     });
 
     fragment.appendChild(card);
