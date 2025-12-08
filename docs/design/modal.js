@@ -916,6 +916,21 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
 
       const label = document.createElement("span");
       label.textContent = "Author";
+
+      // Existing issues should not allow author changes; render as plain text.
+      if (workingIssue.rawId !== undefined && workingIssue.rawId !== null) {
+        const value = document.createElement("span");
+        value.className = "author-readonly";
+        value.textContent =
+          workingIssue.author ||
+          workingIssue.authorId ||
+          users[0].name ||
+          users[0].id ||
+          users[0];
+        authorWrap.append(label, value);
+        return;
+      }
+
       const select = document.createElement("select");
       users.forEach((u) => {
         const name = u.name || u.id || u;
