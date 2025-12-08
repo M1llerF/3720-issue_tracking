@@ -204,7 +204,8 @@ bool Issue::addTag(const Tag& tag) {
 
   int key =
       tag.getId() >= 0 ? tag.getId()
-                       : static_cast<int>(std::hash<std::string>{}(tag.getName()));
+                       : static_cast<int>(std::hash<std::string>{}
+                        (tag.getName()));
 
   auto it = tags_.find(key);
   if (it == tags_.end()) {
