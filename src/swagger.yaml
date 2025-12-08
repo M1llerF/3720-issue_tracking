@@ -324,7 +324,7 @@ paths:
               schema:
                 type: array
                 items:
-                  type: string
+                  $ref: '#/components/schemas/Tag'
         '404':
           description: Issue not found
           content:
@@ -370,6 +370,71 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Issue'
+
+  /tags:
+    get:
+      summary: List all tags
+      responses:
+        '200':
+          description: Tag definitions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+
+  /tags/{tagId}:
+    delete:
+      summary: Delete a tag definition
+      parameters:
+        - in: path
+          name: tagId
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Tag deleted
+        '404':
+          description: Tag not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      summary: Update a tag definition
+      parameters:
+        - in: path
+          name: tagId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Tag'
+      responses:
+        '200':
+          description: Updated tag
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+        '400':
+          description: Missing or invalid tag
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Tag not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /users:
     post:
@@ -1027,7 +1092,12 @@ components:
       required:
         - tag
       properties:
+        id:
+          type: integer
+          format: int32
         tag:
+          type: string
+        color:
           type: string
 
     Database:
