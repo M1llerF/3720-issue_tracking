@@ -261,7 +261,8 @@ bool Issue::hasTag(const std::string& tagName) const {
   if (tagName.empty()) {
     return false;
   }
-  for (const auto& [_, tag] : tags_) {
+  for (const auto& kv : tags_) {
+    const auto& tag = kv.second;
     if (tag.getName() == tagName) {
       return true;
     }
@@ -272,8 +273,8 @@ bool Issue::hasTag(const std::string& tagName) const {
 std::vector<Tag> Issue::getTags() const {
   std::vector<Tag> result;
   result.reserve(tags_.size());
-  for (const auto& [_, tag] : tags_) {
-    result.push_back(tag);
+  for (const auto& kv : tags_) {
+    result.push_back(kv.second);
   }
   return result;
 }
