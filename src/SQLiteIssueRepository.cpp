@@ -289,19 +289,6 @@ bool SQLiteIssueRepository::commentExists(int issueId, int commentId) const {
                 });
 }
 
-namespace {
-void upsertTagDefinition(sqlite3* db, const Tag& tag) {
-  SqliteStmt stmt(db,
-                  "INSERT INTO tags (tag, color) VALUES (?, ?) "
-                  "ON CONFLICT(tag) DO UPDATE SET "
-                  "color = COALESCE(NULLIF(excluded.color, ''), color);");
-  sqlite3_bind_text(stmt.get(), 1, tag.getName().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 2, tag.getColor().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_step(stmt.get());
-}
-}  // namespace
-
 int SQLiteIssueRepository::nextCommentIdForIssue(int issueId) const {
   SqliteStmt stmt(
       db_, "SELECT COALESCE(MAX(id), -1) FROM comments WHERE issue_id = ?;");
