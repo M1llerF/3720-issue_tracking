@@ -101,6 +101,9 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
   let currentIssue = null;
   let workingIssue = null;
   let usersCache = null;
+  const reloadAfterStatusChange = () => {
+    window.location.reload();
+  };
 
   const setStatus = (modal, message, isError = false) => {
     const box = modal.querySelector('[data-role="form-status"]');
@@ -462,6 +465,7 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
           onIssueUpdated(workingIssue);
         }
         setStatus(modal, "");
+        reloadAfterStatusChange();
       } catch (err) {
         setStatus(modal, err.message || "Failed to update status.", true);
         select.focus();
@@ -1256,10 +1260,10 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
     if (workingIssue.description !== currentIssue.description) {
       payload.description = workingIssue.description;
     }
-    if (
+    const statusChanged =
       normalizeStatusValue(workingIssue.status) !==
-      normalizeStatusValue(currentIssue.status)
-    ) {
+      normalizeStatusValue(currentIssue.status);
+    if (statusChanged) {
       payload.status = normalizeStatusValue(workingIssue.status || currentIssue.status);
     }
 
@@ -1273,6 +1277,9 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
       currentIssue = { ...workingIssue };
       if (onIssueUpdated) {
         onIssueUpdated(workingIssue);
+      }
+      if (statusChanged) {
+        reloadAfterStatusChange();
       }
       return true;
     } catch (err) {

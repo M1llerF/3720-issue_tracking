@@ -11,6 +11,14 @@ const statusEl = document.getElementById("load-status");
 const searchInput = document.getElementById("issue-search");
 const statusButtons = document.querySelectorAll("[data-status]");
 
+const normalizeRawId = (value) => {
+  if (value === undefined || value === null) return null;
+  const cleaned = value.toString().trim().replace(/^#/, "");
+  if (!cleaned) return null;
+  const asNum = Number(cleaned);
+  return Number.isNaN(asNum) ? cleaned : asNum;
+};
+
 document.querySelectorAll(".nav-btn[data-target]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const target = btn.dataset.target;
@@ -22,17 +30,26 @@ document.querySelectorAll(".nav-btn[data-target]").forEach((btn) => {
 
 const modal = createModal({
   onIssueUpdated: (updated) => {
-    const normalized = updated.rawId ? { ...updated } : apiClient.mapIssue(updated);
+    const hasRawId =
+      updated.rawId !== undefined && updated.rawId !== null && updated.rawId !== "";
+    const normalized = hasRawId ? { ...updated } : apiClient.mapIssue(updated);
     normalized.status = normalizeStatusValue(
       normalized.status || normalized.milestone || ""
     );
     if (!normalized.database) {
       normalized.database = apiClient.getActiveDatabaseName();
     }
-    if (normalized.rawId === undefined || normalized.rawId === null) {
-      const cleanId = Number((normalized.id || "").toString().replace(/^#/, ""));
-      normalized.rawId = Number.isNaN(cleanId) ? normalized.id : cleanId;
-      normalized.id = normalized.rawId ? `#${normalized.rawId}` : normalized.id;
+    const parsedRawId = normalizeRawId(normalized.rawId ?? normalized.id);
+    if (parsedRawId !== null) {
+      normalized.rawId = parsedRawId;
+      if (!normalized.id || normalized.id === "#?") {
+        normalized.id = `#${parsedRawId}`;
+      }
+    } else {
+      // If we can't resolve an id, avoid polluting the list with a placeholder issue.
+      console.warn("Skipping issue update with missing id", normalized);
+      setStatus("Could not update issue: missing id from server.", true);
+      return;
     }
     issueStore.upsertIssue({ ...normalized, rawId: normalized.rawId });
     renderFiltered();
