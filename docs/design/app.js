@@ -43,7 +43,6 @@ const modal = createModal({
 let activeDatabase = undefined;
 let activeStatusFilter = "all";
 let filterMode = "all"; // unassigned | assigned | all
-let unassignedCache = [];
 
 const setStatus = (message, isError = false) => {
   if (!statusEl) return;
@@ -206,8 +205,7 @@ const renderFiltered = (issuesToRender) => {
   let baseList = issuesToRender || getCachedIssues();
   if (!issuesToRender) {
     if (filterMode === "unassigned") {
-      const cache = getCachedIssues();
-      baseList = unassignedCache.length ? unassignedCache : cache.filter((i) => !i.assignedTo);
+      baseList = getCachedIssues().filter((i) => !i.assignedTo);
     } else if (filterMode === "assigned") {
       baseList = getCachedIssues().filter((i) => i.assignedTo);
     } else {
@@ -272,23 +270,6 @@ const setAssignToggleLabel = () => {
     unassignedBtn.textContent = "Assigned only";
   } else {
     unassignedBtn.textContent = "All issues";
-  }
-};
-
-const loadUnassigned = async () => {
-  setStatus("Loading unassigned issues...");
-  try {
-    unassignedCache = await apiClient.fetchUnassignedIssues(activeDatabase);
-    filterMode = "unassigned";
-    setAssignToggleLabel();
-    renderFiltered(unassignedCache);
-    setStatus(`Showing ${unassignedCache.length} unassigned issue(s).`);
-  } catch (err) {
-    console.error("Failed to load unassigned issues:", err);
-    unassignedCache = [];
-    filterMode = "assigned";
-    setAssignToggleLabel();
-    setStatus("Failed to load unassigned issues.", true);
   }
 };
 
@@ -370,7 +351,11 @@ unassignedBtn?.addEventListener("click", () => {
     setStatus("Showing all issue(s).");
     return;
   }
-  void loadUnassigned();
+  filterMode = "unassigned";
+  setAssignToggleLabel();
+  renderFiltered();
+  const count = getCachedIssues().filter((i) => !i.assignedTo).length;
+  setStatus(`Showing ${count} unassigned issue(s).`);
 });
 
 const handleDelete = async (issue) => {

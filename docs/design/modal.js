@@ -635,15 +635,17 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
 
     const applyServerTags = (latest = []) => {
       const normalized = normalizeTags(latest);
-      assignedSet = new Set(normalized.map((t) => tagKey(t)));
-      // ensure we include any new definitions from server
-      seedDefinitions(normalized);
-      tagStore.setDefinitions(normalized);
-      // update assigned flags across existing definitions
-      availableTags = availableTags.map((t) => {
+      const map = new Map();
+      availableTags.forEach((t) => map.set(tagKey(t), { ...t, assigned: false }));
+      normalized.forEach((t) => {
         const key = tagKey(t);
-        return { ...t, assigned: assignedSet.has(key) };
+        map.set(key, { ...(map.get(key) || {}), ...t, assigned: true });
       });
+      availableTags = Array.from(map.values());
+      assignedSet = new Set(
+        availableTags.filter((t) => t.assigned).map((t) => tagKey(t))
+      );
+      tagStore.setDefinitions(normalized);
       syncFromAvailable();
     };
 
