@@ -660,17 +660,24 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
 
       try {
         setStatus(modal, "Saving tag...");
-        let updatedTags;
         if (activeMode === "edit" && tagId) {
-          await apiClient.updateTagDefinition(tagId, { tag: tagName, color });
-          updatedTags = await apiClient.fetchIssueTags(workingIssue.rawId);
+          const updatedDef = await apiClient.updateTagDefinition(tagId, { tag: tagName, color });
+          const key = tagKey(updatedDef);
+          availableTags = availableTags.map((t) =>
+            tagKey(t) === key ? { ...t, ...updatedDef } : t
+          );
+          assignedSet = new Set(
+            availableTags.filter((t) => t.assigned).map((t) => tagKey(t))
+          );
+          // Push the new definition into the current issue + list without waiting for a refetch.
+          syncFromAvailable();
         } else {
-          updatedTags = await apiClient.addTagToIssue(workingIssue.rawId, {
+          const updatedTags = await apiClient.addTagToIssue(workingIssue.rawId, {
             tag: tagName,
             color
           });
+          applyServerTags(updatedTags);
         }
-        applyServerTags(updatedTags);
         renderList(searchInput?.value || "");
         destroyForm();
         setStatus(modal, `Tag "${tagName}" saved.`);
