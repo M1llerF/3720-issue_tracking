@@ -94,6 +94,12 @@ class IssueApiController : public oatpp::web::server::api::ApiController {
     return raw;
   }
 
+  static bool containsWhitespace(const std::string& value) {
+    return std::any_of(value.begin(), value.end(), [](unsigned char ch) {
+      return std::isspace(ch);
+    });
+  }
+
   std::shared_ptr<OutgoingResponse> error(const Status& status,
                                           const std::string& code,
                                           const std::string& message) {
@@ -453,7 +459,17 @@ class IssueApiController : public oatpp::web::server::api::ApiController {
     }
     const std::string name = asStdString(body->name);
     const std::string role = asStdString(body->role);
-    if (name.empty() || !user_roles::isValidRole(role)) {
+    if (name.empty()) {
+      return error(Status::CODE_400,
+                   "INVALID_USER",
+                   "Invalid name or role");
+    }
+    if (containsWhitespace(name)) {
+      return error(Status::CODE_400,
+                   "INVALID_USER",
+                   "Username cannot contain spaces");
+    }
+    if (!user_roles::isValidRole(role)) {
       return error(Status::CODE_400,
                    "INVALID_USER",
                    "Invalid name or role");
@@ -507,9 +523,22 @@ class IssueApiController : public oatpp::web::server::api::ApiController {
   ENDPOINT("PATCH", "/users/{id}", updateUser,
            PATH(oatpp::String, id),
            BODY_DTO(oatpp::Object<UserUpdateDto>, body)) {
-    bool ok = issues().updateUser(asStdString(id),
-                                  asStdString(body->field),
-                                  asStdString(body->value));
+    if (!body || !body->field || !body->value) {
+      return error(Status::CODE_400,
+                   "MISSING_FIELDS",
+                   "field and value are required");
+    }
+
+    const std::string field = asStdString(body->field);
+    const std::string value = asStdString(body->value);
+
+    if (field == "name" && containsWhitespace(value)) {
+      return error(Status::CODE_400,
+                   "INVALID_USER",
+                   "Username cannot contain spaces");
+    }
+
+    bool ok = issues().updateUser(asStdString(id), field, value);
     return ok ? createResponse(Status::CODE_204, "")
               : error(Status::CODE_400,
                       "UPDATE_FAILED",
