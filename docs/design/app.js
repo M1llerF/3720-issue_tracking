@@ -42,7 +42,7 @@ const modal = createModal({
 
 let activeDatabase = undefined;
 let activeStatusFilter = "all";
-let filterMode = "unassigned"; // unassigned | assigned | all
+let filterMode = "all"; // unassigned | assigned | all
 let unassignedCache = [];
 
 const setStatus = (message, isError = false) => {
