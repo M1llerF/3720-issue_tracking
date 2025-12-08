@@ -100,6 +100,37 @@ class IssueApiController : public oatpp::web::server::api::ApiController {
     });
   }
 
+  static bool isValidDate(const std::string& value) {
+    // Expect basic YYYY-MM-DD; simple range checks to prevent obvious errors.
+    if (value.size() != 10 || value[4] != '-' || value[7] != '-') {
+      return false;
+    }
+    auto toInt = [](const std::string& s) -> int {
+      int out = 0;
+      for (char c : s) {
+        if (c < '0' || c > '9') {
+          return -1;
+        }
+        out = out * 10 + (c - '0');
+      }
+      return out;
+    };
+    int year = toInt(value.substr(0, 4));
+    int month = toInt(value.substr(5, 2));
+    int day = toInt(value.substr(8, 2));
+    if (year <= 0 || month < 1 || month > 12 || day < 1 || day > 31) {
+      return false;
+    }
+    // Coarse month/day check (no leap year handling needed here).
+    const int maxDay =
+        (month == 2) ? 29
+                     : (month == 4 || month == 6 || month == 9 ||
+                        month == 11)
+                           ? 30
+                           : 31;
+    return day <= maxDay;
+  }
+
   std::shared_ptr<OutgoingResponse> error(const Status& status,
                                           const std::string& code,
                                           const std::string& message) {
@@ -1001,6 +1032,11 @@ class IssueApiController : public oatpp::web::server::api::ApiController {
                    "MISSING_FIELDS",
                    "name, startDate, and endDate are required");
     }
+    if (!isValidDate(start) || !isValidDate(end)) {
+      return error(Status::CODE_400,
+                   "INVALID_DATE",
+                   "startDate and endDate must be YYYY-MM-DD");
+    }
 
     const std::string desc = asStdString(body->description);
 
@@ -1083,6 +1119,19 @@ class IssueApiController : public oatpp::web::server::api::ApiController {
                    "No fields to update");
     }
 
+    if (body->startDate && !asStdString(body->startDate).empty() &&
+        !isValidDate(asStdString(body->startDate))) {
+      return error(Status::CODE_400,
+                   "INVALID_DATE",
+                   "startDate must be YYYY-MM-DD");
+    }
+    if (body->endDate && !asStdString(body->endDate).empty() &&
+        !isValidDate(asStdString(body->endDate))) {
+      return error(Status::CODE_400,
+                   "INVALID_DATE",
+                   "endDate must be YYYY-MM-DD");
+    }
+
     try {
       auto updated = issues().updateMilestone(
           id,
@@ -1097,9 +1146,10 @@ class IssueApiController : public oatpp::web::server::api::ApiController {
                    "MILESTONE_NOT_FOUND",
                    "Milestone not found");
     } catch (const std::invalid_argument& ex) {
-      return error(Status::CODE_400,
-                   "INVALID_MILESTONE",
-                   ex.what());
+      (void)ex;
+      return error(Status::CODE_404,
+                   "ISSUE_NOT_FOUND",
+                   "Milestone or issue not found");
     }
   }
 

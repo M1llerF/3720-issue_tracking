@@ -631,6 +631,15 @@
     display: none !important;
   }
 
+  .visually-hidden {
+    position: absolute !important;
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+    clip: rect(1px, 1px, 1px, 1px);
+    white-space: nowrap;
+  }
+
   /* TAGS START ------------------------------------------------------------- */
 
   .tags-pill__label {
@@ -1174,6 +1183,69 @@
     border: var(--border-width) solid var(--border);
     padding: 10px 12px;
     background: #ffffff;
+  }
+
+  .page-milestones .milestone-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .page-milestones .milestone-header {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+  }
+
+  .page-milestones .milestone-header .meta.secondary {
+    color: #555;
+    font-weight: 500;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .page-milestones .milestone-body {
+    width: 100%;
+    border-top: var(--border-width) solid var(--border);
+    padding-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #fafafa;
+  }
+
+  .page-milestones .toggle {
+    min-width: 32px;
+    min-height: 32px;
+    border-radius: 8px;
+    background: #f2f2f2;
+    border: var(--border-width) solid var(--border);
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .page-milestones .add-issue-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .page-milestones .input-issue {
+    border: var(--border-width) solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: var(--font-sm);
+    min-width: 220px;
+    flex: 1 1 200px;
+  }
+
+  .page-milestones .issues {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
 
   .page-milestones .row.draft {

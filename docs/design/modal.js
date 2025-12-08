@@ -35,11 +35,10 @@ const normalizeStatusValue = (value) => {
 const pillConfig = [
   { label: "Assignees", className: "assignees", value: (issue) => issue.assignedTo || "" },
   { label: "Tags", className: "tags", value: (issue) => (issue.tags || []).map((t) => t.label).join(", ") },
-  { label: "Milestone", className: "milestone", value: (issue) => issue.milestone || "" },
   {
     label: "Status",
     className: "status",
-    value: (issue) => normalizeStatusValue(issue.status || issue.milestone || "")
+    value: (issue) => normalizeStatusValue(issue.status || "")
   }
 ];
 
@@ -425,8 +424,8 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
     });
 
     const current = normalizeStatusValue(
-      workingIssue.status || workingIssue.milestone || ""
-    );
+        workingIssue.status || ""
+      );
     if (current) {
       select.value = current;
     }
@@ -447,7 +446,7 @@ export const createModal = ({ onIssueUpdated, getActiveDatabase } = {}) => {
     const commit = async () => {
       const selected = normalizeStatusValue(select.value);
       const previous = normalizeStatusValue(
-        workingIssue.status || workingIssue.milestone || ""
+        workingIssue.status || ""
       );
       if (!selected || selected === previous) {
         restoreLabel();

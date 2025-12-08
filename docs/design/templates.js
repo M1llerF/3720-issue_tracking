@@ -139,6 +139,35 @@ export const tagsPillTemplate = (tags = []) => {
   return el;
 };
 
+export const milestoneCardTemplate = () =>
+  htmlToElement(`
+    <article class="row milestone-row" data-expanded="false">
+      <div class="milestone-header">
+        <button type="button" class="toggle" data-role="toggle" aria-label="Toggle milestone">▸</button>
+        <div class="meta">
+          <strong data-role="title"></strong>
+          <span data-field="startDate"></span>
+          <span>→</span>
+          <span data-field="endDate"></span>
+        </div>
+        <div class="meta secondary">
+          <span data-field="description"></span>
+          <span data-field="issuesCount"></span>
+        </div>
+        <div class="actions" data-role="actions"></div>
+      </div>
+      <div class="milestone-body hidden" data-role="body">
+        <div class="add-issue-row">
+          <label class="visually-hidden" data-role="issue-label">Issue</label>
+          <input type="text" class="input-issue" data-role="issue-search" placeholder="Search or enter issue id">
+          <datalist data-role="issue-options"></datalist>
+          <button type="button" class="btn add" data-role="issue-add">Add Issue</button>
+        </div>
+        <div class="issues" data-role="issues"></div>
+      </div>
+    </article>
+  `);
+
 export const tagManagerTemplate = () =>
   htmlToElement(`
     <div class="tag-manager" data-role="tag-manager">

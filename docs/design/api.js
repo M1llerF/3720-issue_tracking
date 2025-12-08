@@ -130,6 +130,26 @@ export const mapIssue = (dto, activeDatabase = activeDatabaseName) => {
   };
 };
 
+export const mapMilestone = (dto = {}) => {
+  const normalize = (value, fallback = "") => {
+    if (value === undefined || value === null) return fallback;
+    const trimmed = `${value}`.trim();
+    return trimmed || fallback;
+  };
+
+  const issueIds = Array.isArray(dto.issueIds) ? dto.issueIds : [];
+
+  return {
+    id: dto.id,
+    name: normalize(dto.name, "Untitled milestone"),
+    description: normalize(dto.description, ""),
+    startDate: normalize(dto.startDate, ""),
+    endDate: normalize(dto.endDate, ""),
+    issueIds,
+    issues: issueIds.map((id) => ({ id }))
+  };
+};
+
 export const fetchIssues = async (activeDatabase) => {
   const path = "/issues";
   const res = await fetch(`${apiBase()}${path}`);
@@ -145,6 +165,116 @@ export const fetchIssueById = async (issueId, activeDatabase) => {
   const json = await handleResponse(res, path);
   const db = activeDatabase || activeDatabaseName;
   return mapIssue(json, db);
+};
+
+export const fetchMilestones = async () => {
+  const path = "/milestones";
+  const res = await fetch(`${apiBase()}${path}`);
+  const json = await handleResponse(res, path);
+  return (json || []).map(mapMilestone);
+};
+
+export const fetchMilestone = async (id) => {
+  const path = `/milestones/${encodeURIComponent(id)}`;
+  const res = await fetch(`${apiBase()}${path}`);
+  const json = await handleResponse(res, path);
+  return mapMilestone(json);
+};
+
+export const createMilestone = async ({
+  name,
+  description,
+  startDate,
+  endDate
+}) => {
+  const path = "/milestones";
+  const res = await fetch(`${apiBase()}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name,
+      description,
+      startDate,
+      endDate
+    })
+  });
+  const json = await handleResponse(res, path);
+  return mapMilestone(json);
+};
+
+export const updateMilestone = async (id, updates = {}) => {
+  if (id === undefined || id === null) {
+    throw new Error("Milestone id is required to update.");
+  }
+  const payload = {};
+  if (updates.name !== undefined) payload.name = updates.name;
+  if (updates.description !== undefined) payload.description = updates.description;
+  if (updates.startDate !== undefined) payload.startDate = updates.startDate;
+  if (updates.endDate !== undefined) payload.endDate = updates.endDate;
+  if (!Object.keys(payload).length) {
+    throw new Error("Provide at least one milestone field to update.");
+  }
+
+  const path = `/milestones/${encodeURIComponent(id)}`;
+  const res = await fetch(`${apiBase()}${path}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const json = await handleResponse(res, path);
+  return mapMilestone(json);
+};
+
+export const deleteMilestone = async (id, { cascade = false } = {}) => {
+  if (id === undefined || id === null) {
+    throw new Error("Milestone id is required to delete.");
+  }
+  const path = `/milestones/${encodeURIComponent(id)}?cascade=${cascade ? "true" : "false"}`;
+  const res = await fetch(`${apiBase()}${path}`, { method: "DELETE" });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Request failed for ${path}: ${res.status} ${text}`);
+  }
+};
+
+export const addIssueToMilestone = async (milestoneId, issueId) => {
+  if (milestoneId === undefined || milestoneId === null) {
+    throw new Error("Milestone id is required to add an issue.");
+  }
+  if (issueId === undefined || issueId === null || issueId === "") {
+    throw new Error("Issue id is required to add to milestone.");
+  }
+  const path = `/milestones/${encodeURIComponent(milestoneId)}/issues/${encodeURIComponent(
+    issueId
+  )}`;
+  const res = await fetch(`${apiBase()}${path}`, { method: "POST" });
+  const json = await handleResponse(res, path);
+  return mapMilestone(json);
+};
+
+export const removeIssueFromMilestone = async (milestoneId, issueId) => {
+  if (milestoneId === undefined || milestoneId === null) {
+    throw new Error("Milestone id is required to remove an issue.");
+  }
+  if (issueId === undefined || issueId === null || issueId === "") {
+    throw new Error("Issue id is required to remove from milestone.");
+  }
+  const path = `/milestones/${encodeURIComponent(milestoneId)}/issues/${encodeURIComponent(
+    issueId
+  )}`;
+  const res = await fetch(`${apiBase()}${path}`, { method: "DELETE" });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Request failed for ${path}: ${res.status} ${text}`);
+  }
+};
+
+export const fetchMilestoneIssues = async (milestoneId, activeDatabase) => {
+  const path = `/milestones/${encodeURIComponent(milestoneId)}/issues`;
+  const res = await fetch(`${apiBase()}${path}`);
+  const json = await handleResponse(res, path);
+  const db = activeDatabase || activeDatabaseName;
+  return (json || []).map((dto) => mapIssue(dto, db));
 };
 
 export const fetchComments = async (issueId) => {
@@ -542,8 +672,11 @@ export const apiClient = {
   setActiveDatabaseName,
   getActiveDatabaseName,
   mapIssue,
+  mapMilestone,
   fetchIssues,
   fetchIssueById,
+  fetchMilestones,
+  fetchMilestone,
   fetchComments,
   createComment,
   updateComment,
@@ -558,6 +691,12 @@ export const apiClient = {
   createUser,
   updateUser,
   deleteUser,
+  createMilestone,
+  updateMilestone,
+  deleteMilestone,
+  addIssueToMilestone,
+  removeIssueFromMilestone,
+  fetchMilestoneIssues,
   createDatabase,
   deleteDatabase,
   switchDatabase,

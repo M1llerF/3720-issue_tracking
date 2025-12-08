@@ -4,7 +4,14 @@ import {
   actionButtonTemplate
 } from "./templates.js";
 
-export const renderIssues = ({ container, issues, onOpen, onEdit, onDelete }) => {
+export const renderIssues = ({
+  container,
+  issues,
+  onOpen,
+  onEdit,
+  onDelete,
+  actionBuilder
+}) => {
   const fragment = document.createDocumentFragment();
 
   issues.forEach((issue) => {
@@ -20,25 +27,30 @@ export const renderIssues = ({ container, issues, onOpen, onEdit, onDelete }) =>
 
     const statusText = issue.status ? `Status: ${issue.status}` : "";
     const milestoneEl = card.querySelector('[data-field="milestone"]');
-    milestoneEl.textContent = statusText || issue.milestone || "";
+    milestoneEl.textContent = statusText;
 
     const tagsWrap = card.querySelector('[data-role="tags"]');
     (issue.tags || []).forEach((tag) => tagsWrap.appendChild(tagTemplate(tag)));
 
     const actionsWrap = card.querySelector('[data-role="actions"]');
-    const editBtn = actionButtonTemplate("Edit", "edit");
-    editBtn.addEventListener("click", (evt) => {
-      evt.stopPropagation();
-      onEdit && onEdit(issue);
-    });
-    actionsWrap.appendChild(editBtn);
+    if (actionBuilder) {
+      actionsWrap.innerHTML = "";
+      actionBuilder(actionsWrap, issue);
+    } else {
+      const editBtn = actionButtonTemplate("Edit", "edit");
+      editBtn.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        onEdit && onEdit(issue);
+      });
+      actionsWrap.appendChild(editBtn);
 
-    const deleteBtn = actionButtonTemplate("Delete", "delete");
-    deleteBtn.addEventListener("click", (evt) => {
-      evt.stopPropagation();
-      onDelete && onDelete(issue);
-    });
-    actionsWrap.appendChild(deleteBtn);
+      const deleteBtn = actionButtonTemplate("Delete", "delete");
+      deleteBtn.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        onDelete && onDelete(issue);
+      });
+      actionsWrap.appendChild(deleteBtn);
+    }
 
     // Open detail when clicking anywhere on the card except buttons.
     card.addEventListener("click", (evt) => {

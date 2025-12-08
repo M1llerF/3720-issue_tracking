@@ -33,9 +33,7 @@ const modal = createModal({
     const hasRawId =
       updated.rawId !== undefined && updated.rawId !== null && updated.rawId !== "";
     const normalized = hasRawId ? { ...updated } : apiClient.mapIssue(updated);
-    normalized.status = normalizeStatusValue(
-      normalized.status || normalized.milestone || ""
-    );
+    normalized.status = normalizeStatusValue(normalized.status || "");
     if (!normalized.database) {
       normalized.database = apiClient.getActiveDatabaseName();
     }
@@ -147,7 +145,6 @@ const filterIssuesByText = (issues = [], queryRaw = "") => {
       issue.rawId,
       issue.author,
       issue.assignedTo,
-      issue.milestone,
       tagLabels
     ]
       .filter(Boolean)
@@ -300,7 +297,7 @@ const refreshFromApi = async () => {
     apiClient.setActiveDatabaseName(activeDatabase);
     const fetched = (await apiClient.fetchIssues()).map((issue) => ({
       ...issue,
-      status: normalizeStatusValue(issue.status || issue.milestone || "")
+      status: normalizeStatusValue(issue.status || "")
     }));
     issueStore.setIssues(fetched);
     const defsFromIssues = fetched.flatMap((i) => i.tags || []);
