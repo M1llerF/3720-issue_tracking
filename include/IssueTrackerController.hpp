@@ -213,13 +213,28 @@ class IssueTrackerController {
   std::vector<Issue> findIssuesByTags(const std::vector<std::string>& tags);
 
   /**
+   * @brief List all tag definitions in the system
+   */
+  std::vector<Tag> listAllTags();
+
+  /**
+   * @brief Delete a tag definition (removes from all issues)
+   */
+  bool deleteTagDefinition(int tagId);
+
+  /**
+   * @brief Update a tag definition (name and/or color)
+   */
+  bool updateTagDefinition(int tagId, const Tag& tag);
+
+  /**
    * @brief Gets all users in the system
    *
    * @return std::vector<User> List of all registered users
    */
   virtual std::vector<User> listAllUsers();
 
-  bool addTagToIssue(int issueId, const std::string& tag);
+  bool addTagToIssue(int issueId, const Tag& tag);
 
   bool removeTagFromIssue(int issueId, const std::string& tag);
   Milestone createMilestone(const std::string& name, const std::string& desc,

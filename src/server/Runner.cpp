@@ -2,6 +2,8 @@
 // Entry point helper that wires the HTTP router, controllers, and server.
 #include "Runner.hpp"
 
+#include "oatpp/web/server/interceptor/AllowCorsGlobal.hpp"
+
 void Runner::run() {
   // Pull shared components configured in AppComponent/SwaggerComponent.
   OATPP_COMPONENT(std::shared_ptr<oatpp::data::mapping::ObjectMapper>,
@@ -26,6 +28,13 @@ void Runner::run() {
 
   auto connectionHandler =
       oatpp::web::server::HttpConnectionHandler::createShared(router);
+  // Allow browser requests from other origins (dev UI on different port).
+  // Explicitly include PATCH/DELETE so inline edits from the design UI succeed.
+  connectionHandler->addResponseInterceptor(
+      std::make_shared<oatpp::web::server::interceptor::AllowCorsGlobal>(
+          "*", "GET, POST, PATCH, DELETE, OPTIONS"));
+  connectionHandler->addRequestInterceptor(
+      std::make_shared<oatpp::web::server::interceptor::AllowOptionsGlobal>());
 
   oatpp::network::Server server(m_tcpConnectionProvider, connectionHandler);
   server.run();

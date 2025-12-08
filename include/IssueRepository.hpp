@@ -9,6 +9,7 @@
 #include "Issue.hpp"
 #include "User.hpp"
 #include "Milestone.hpp"
+#include "Tag.hpp"
 
 /**
  * @brief Abstract repository interface for issue tracking data operations
@@ -47,11 +48,34 @@ class IssueRepository {
 
   /// Add a tag to an issue
   virtual bool addTagToIssue(int issueId,
-                             const std::string& tag);
+                             const Tag& tag);
 
   /// Remove a tag from an issue
   virtual bool removeTagFromIssue(int issueId,
                                   const std::string& tag);
+
+  /// Update/replace a tag on an issue
+  virtual bool updateTagOnIssue(int issueId,
+                                const std::string& currentTag,
+                                const Tag& updatedTag) {
+    (void)issueId;
+    (void)currentTag;
+    (void)updatedTag;
+    return false;
+  }
+
+  /// List all tag definitions (name + color)
+  virtual std::vector<Tag> listAllTags() const { return {}; }
+
+  /// Delete a tag definition everywhere (removes it from all issues)
+  virtual bool deleteTag(int tagId) { (void)tagId; return false; }
+
+  /// Update a tag definition (name and/or color) by id
+  virtual bool updateTagDefinition(int tagId, const Tag& tag) {
+    (void)tagId;
+    (void)tag;
+    return false;
+  }
 
   // ===================== COMMENTS =====================
 

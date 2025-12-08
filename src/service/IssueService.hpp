@@ -14,6 +14,7 @@
 #include "Comment.hpp"
 #include "User.hpp"
 #include "Milestone.hpp"
+#include "Tag.hpp"
 
 class IssueService {
  private:
@@ -107,8 +108,17 @@ class IssueService {
     return controller_.listAllUsers();
   }
 
-  bool addTagToIssue(int issueId, const std::string& tag) {
+  bool addTagToIssue(int issueId, const Tag& tag) {
     return controller_.addTagToIssue(issueId, tag);
+  }
+  std::vector<Tag> listAllTags() {
+    return controller_.listAllTags();
+  }
+  bool deleteTagDefinition(int tagId) {
+    return controller_.deleteTagDefinition(tagId);
+  }
+  bool updateTagDefinition(int tagId, const Tag& tag) {
+    return controller_.updateTagDefinition(tagId, tag);
   }
   std::vector<Issue> findIssuesByTag(const std::string& tag) {
     return controller_.findIssuesByTag(tag);

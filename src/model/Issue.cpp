@@ -1,5 +1,8 @@
 #include "Issue.hpp"
 
+#include <cctype>
+#include <functional>
+
 // ---------------------------
 // ctors / validation
 // ---------------------------
@@ -194,21 +197,85 @@ bool Issue::removeCommentById(int id) {
   return removeComment(id);
 }
 
-bool Issue::addTag(const std::string& tag) {
-  if (tag.empty()) {
-    throw std::invalid_argument("tag must not be empty");
+bool Issue::addTag(const Tag& tag) {
+  if (tag.getName().empty()) {
+    throw std::invalid_argument("tag name must not be empty");
   }
-  return tags_.insert(tag).second;
+
+  int key =
+      tag.getId() >= 0 ? tag.getId()
+                       : static_cast<int>(std::hash<std::string>{}
+                        (tag.getName()));
+
+  auto it = tags_.find(key);
+  if (it == tags_.end()) {
+    Tag stored = tag;
+    stored.setId(key);
+    tags_.emplace(key, stored);
+    return true;  // brand new tag
+  }
+
+  bool changed = false;
+  if (it->second.getName() != tag.getName()) {
+    it->second.setName(tag.getName());
+    changed = true;
+  }
+  if (it->second.getColor() != tag.getColor()) {
+    it->second.setColor(tag.getColor());
+    changed = true;
+  }
+
+  if (!changed) {
+    return false;  // no change
+  }
+
+  return true;  // updated fields
 }
 
-bool Issue::removeTag(const std::string& tag) {
-  return tags_.erase(tag) > 0;
+bool Issue::removeTag(const std::string& tagName) {
+  if (tagName.empty()) {
+    return false;
+  }
+  auto lowerEq = [](const std::string& a, const std::string& b) {
+    if (a.size() != b.size()) {
+      return false;
+    }
+    for (size_t i = 0; i < a.size(); ++i) {
+      if (std::tolower(static_cast<unsigned char>(a[i]))
+          != std::tolower(static_cast<unsigned char>(b[i]))) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  for (auto it = tags_.begin(); it != tags_.end(); ++it) {
+    if (lowerEq(it->second.getName(), tagName)) {
+      tags_.erase(it);
+      return true;
+    }
+  }
+  return false;
 }
 
-bool Issue::hasTag(const std::string& tag) const {
-  return tags_.find(tag) != tags_.end();
+bool Issue::hasTag(const std::string& tagName) const {
+  if (tagName.empty()) {
+    return false;
+  }
+  for (const auto& kv : tags_) {
+    const auto& tag = kv.second;
+    if (tag.getName() == tagName) {
+      return true;
+    }
+  }
+  return false;
 }
 
-std::set<std::string> Issue::getTags() const {
-  return tags_;
+std::vector<Tag> Issue::getTags() const {
+  std::vector<Tag> result;
+  result.reserve(tags_.size());
+  for (const auto& kv : tags_) {
+    result.push_back(kv.second);
+  }
+  return result;
 }

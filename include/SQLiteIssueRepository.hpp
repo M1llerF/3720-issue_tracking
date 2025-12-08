@@ -57,8 +57,14 @@ class SQLiteIssueRepository : public IssueRepository {
       const std::string& userId) const override;
 
   // ---- Tag operations ----
-  bool addTagToIssue(int issueId, const std::string& tag) override;
+  std::vector<Tag> listAllTags() const override;
+  bool deleteTag(int tagId) override;
+  bool updateTagDefinition(int tagId, const Tag& tag) override;
+  bool addTagToIssue(int issueId, const Tag& tag) override;
   bool removeTagFromIssue(int issueId, const std::string& tag) override;
+  bool updateTagOnIssue(int issueId,
+                        const std::string& currentTag,
+                        const Tag& updatedTag) override;
 
   // ---- Comment operations ----
   Comment getComment(int issueId, int commentId) const override;
